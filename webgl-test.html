@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f8fa">
+<title>WebGL Test</title>
+<style>
+  :root { color-scheme: light; --ink:#20242b; --muted:#858c97; --line:#e7e9ed; --bg:#f7f8fa; --green:#159765; --red:#d84b4b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--ink); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+  body { padding:clamp(22px,5vw,64px) 18px 32px; }
+  main { width:min(760px,100%); margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:34px; }
+  .brand { font-size:13px; letter-spacing:.16em; font-weight:700; color:#737b86; }
+  .home { color:#747c87; text-decoration:none; font-size:13px; }
+  .home:hover { color:var(--ink); }
+  h1 { font-size:clamp(30px,6vw,46px); letter-spacing:-.055em; line-height:1.05; margin:0 0 12px; font-weight:750; }
+  .intro { margin:0; color:var(--muted); font-size:14px; line-height:1.7; }
+  .test { display:grid; grid-template-columns:150px 1fr; gap:22px; align-items:center; margin:30px 0 42px; padding:18px; border:1px solid var(--line); border-radius:13px; background:#fff; }
+  canvas { display:block; width:150px; height:112px; border-radius:8px; background:#f2f4f7; }
+  .statusline { display:flex; align-items:center; gap:9px; font-size:15px; font-weight:650; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#aeb4bd; flex:none; }
+  .dot.ok { background:var(--green); box-shadow:0 0 0 4px #15976518; }
+  .dot.bad { background:var(--red); }
+  .detail { margin:8px 0 0; color:var(--muted); font-size:12px; line-height:1.7; }
+  .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
+  h2 { margin:0; font-size:15px; font-weight:700; }
+  .count { color:var(--muted); font-size:12px; }
+  .games { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .game { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; padding:0 15px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); text-decoration:none; transition:border-color .15s,transform .15s,background .15s; }
+  .game:hover { border-color:#aeb5bf; background:#fcfcfd; transform:translateY(-1px); }
+  .game span { font-size:13px; font-weight:550; }
+  .game small { color:#a0a6af; font-size:11px; }
+  .arrow { color:#a0a6af; font-size:17px; }
+  footer { margin-top:34px; color:#a0a6af; font-size:11px; text-align:center; }
+  @media(max-width:520px) {
+    body { padding-top:28px; }
+    .test { grid-template-columns:1fr; gap:13px; }
+    canvas { width:100%; height:125px; }
+    .games { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">NUA / WEBGL</div>
+    <a class="home" href="/">返回主页 ↗</a>
+  </header>
+
+  <h1>WebGL Test</h1>
+  <p class="intro">浏览器图形环境检测 · 选择一个游戏版本进入</p>
+
+  <section class="test" aria-live="polite">
+    <canvas id="preview" width="300" height="224" aria-label="WebGL 图形测试画布"></canvas>
+    <div>
+      <div class="statusline"><i class="dot" id="statusDot"></i><span id="status">正在检测 WebGL…</span></div>
+      <p class="detail" id="details">正在初始化图形环境。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>选择版本</h2>
+      <span class="count">9 BUILDS</span>
+    </div>
+    <nav class="games" aria-label="Silent Escape 版本列表">
+      <a class="game" href="webgl_games/silent-escape/silent-escape.html"><span>默认版本</span><small>原始文件</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(1).html"><span>版本 01</span><small>Build 01</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(2).html"><span>版本 02</span><small>Build 02</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(3).html"><span>版本 03</span><small>Build 03</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(4).html"><span>版本 04</span><small>Build 04</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(5).html"><span>版本 05</span><small>Build 05</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(6).html"><span>版本 06</span><small>Build 06</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(7).html"><span>版本 07</span><small>Build 07</small><b class="arrow">↗</b></a>
+      <a class="game" href="webgl_games/silent-escape/silent-escape%20(8).html"><span>版本 08</span><small>Build 08</small><b class="arrow">↗</b></a>
+    </nav>
+  </section>
+
+  <footer>GAMES · 117479.COM</footer>
+</main>
+<script>
+(() => {
+  const canvas = document.getElementById('preview');
+  const status = document.getElementById('status');
+  const details = document.getElementById('details');
+  const dot = document.getElementById('statusDot');
+  const gl = canvas.getContext('webgl', { antialias:true, alpha:false, powerPreference:'low-power' });
+
+  if (!gl) {
+    status.textContent = 'WebGL 不可用';
+    details.textContent = '当前浏览器或设备未能创建 WebGL 环境。请尝试启用硬件加速，或更换现代浏览器。';
+    dot.className = 'dot bad';
+    return;
+  }
+
+  const vertexSource = `
+    attribute vec2 a_position;
+    uniform float u_time;
+    varying vec2 v_uv;
+    void main() {
+      float a = u_time * 0.55;
+      vec2 p = a_position;
+      p = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+      gl_Position = vec4(p, 0.0, 1.0);
+      v_uv = a_position * 0.5 + 0.5;
+    }`;
+  const fragmentSource = `
+    precision mediump float;
+    varying vec2 v_uv;
+    void main() {
+      float edge = smoothstep(0.0, 0.025, min(min(v_uv.x, 1.0-v_uv.x), min(v_uv.y, 1.0-v_uv.y)));
+      vec3 c = mix(vec3(0.20,0.62,0.48), vec3(0.22,0.43,0.78), v_uv.x);
+      gl_FragColor = vec4(c * edge, 1.0);
+    }`;
+
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+
+  try {
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+
+    const vertices = new Float32Array([
+      -0.62,-0.52,  0.62,-0.52,  0.62,0.52,
+      -0.62,-0.52,  0.62,0.52,  -0.62,0.52
+    ]);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, 'a_position');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    const timeLocation = gl.getUniformLocation(program, 'u_time');
+    const start = performance.now();
+
+    function draw(now) {
+      if (!document.hidden) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0.949, 0.957, 0.969, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(timeLocation, (now - start) / 1000);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+
+    const version = gl.getParameter(gl.VERSION) || 'WebGL';
+    const renderer = gl.getParameter(gl.RENDERER) || 'GPU renderer';
+    status.textContent = 'WebGL 已正常运行';
+    details.textContent = version + ' · ' + renderer + ' · 图形渲染测试通过';
+    dot.className = 'dot ok';
+  } catch (error) {
+    status.textContent = 'WebGL 初始化失败';
+    details.textContent = '图形上下文已创建，但着色器或渲染初始化失败。';
+    dot.className = 'dot bad';
+  }
+})();
+</script>
+</body>
+</html>
