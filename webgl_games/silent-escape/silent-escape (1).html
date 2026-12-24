@@ -1,0 +1,2003 @@
+<!doctype html>
+<!--
+  静默逃离 | 微引擎版
+  Single-file source map:
+  01 ENGINE    Math3D, Geometry, Material, Node3D, MeshNode, Renderer
+  02 ASSETS    Mesh profiles, materials, prefabs, animation
+  03 LEVEL     Editable LEVEL_01 / CONFIG, LevelLoader
+  04 PHYSICS   Colliders, A* navigation, vision sensor
+  05 GAMEPLAY  Controller, robot AI, switch, camera, input, HUD, game view
+  06 MAIN      Start game
+  All source is inline, with no third-party dependency.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>静默逃离 | Silent Escape</title>
+<style>
+* {
+    box-sizing:border-box
+}
+html,body {
+    width:100%;
+    height:100%;
+    margin:0;
+    overflow:hidden;
+    background:#181f22;
+    color:#e3e6e2;
+    font-family:system-ui,"Microsoft YaHei",sans-serif;
+    user-select:none
+}
+#game {
+    width:100%;
+    height:100dvh;
+    position:relative;
+    overflow:hidden
+}
+#canvas {
+    width:100%;
+    height:100%;
+    display:block;
+    touch-action:none;
+    outline:none
+}
+button {
+    font:inherit;
+    cursor:pointer;
+    color:#e6e7e0;
+    background:#202729bd;
+    border:1px solid #9aa6a46b;
+    border-radius:4px;
+    touch-action:none
+}
+button:active {
+    background:#64706e
+}
+#hud {
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#top {
+    position:absolute;
+    left:22px;
+    top:22px;
+    right:22px;
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:15px;
+    text-shadow:0 2px 7px #000
+}
+#title {
+    font-size:23px;
+    letter-spacing:.14em;
+    font-weight:650;
+    margin-bottom:5px
+}
+.sub {
+    font-size:13px;
+    color:#c2cbc7
+}
+.progress {
+    width:min(220px,48vw);
+    height:5px;
+    background:#11191acc;
+    border:1px solid #a5b9ad55;
+    margin:8px 0
+}
+.progress i {
+    display:block;
+    background:#a9b7a5;
+    width:0%;
+    height:100%;
+    transition:width .2s
+}
+#state {
+    text-align:right;
+    font-size:16px;
+    color:#d0dfd4
+}
+#state.danger {
+    color:#ff8170
+}
+#detection {
+    width:min(160px,37vw);
+    height:7px;
+    background:#151b1cbb;
+    margin-top:8px;
+    border:1px solid #0008
+}
+#detection i {
+    display:block;
+    height:100%;
+    background:#dc665b;
+    width:0%
+}
+#pause {
+    pointer-events:auto;
+    margin-top:10px;
+    padding:7px 14px;
+    font-size:13px
+}
+#hint {
+    position:absolute;
+    bottom:16px;
+    left:50%;
+    transform:translateX(-50%);
+    background:#151b1dd1;
+    padding:11px 17px;
+    border:1px solid #d7e4d228;
+    font-size:13px;
+    color:#d3dbd4;
+    white-space:nowrap;
+    border-radius:5px
+}
+#notice {
+    position:absolute;
+    left:50%;
+    top:20%;
+    transform:translate(-50%,-50%);
+    color:#e6d6b1;
+    text-shadow:0 2px 8px #000;
+    font-size:17px;
+    text-align:center;
+    max-width:84%;
+    width:max-content;
+    opacity:0;
+    transition:opacity .25s
+}
+#interact {
+    position:absolute;
+    left:50%;
+    bottom:25%;
+    transform:translateX(-50%);
+    border:1px solid #b5b88c80;
+    background:#1a2021d9;
+    padding:11px 16px;
+    font-size:14px;
+    border-radius:5px;
+    display:none;
+    max-width:86vw;
+    text-align:center
+}
+#interact b {
+    color:#e4bc70
+}
+#shade {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 50% 45%,transparent 45%,#0b10165c 100%)
+}
+#red {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    box-shadow:inset 0 0 120px 20px #bd2a20;
+    opacity:0
+}
+#overlay {
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(0deg,#101619e8,#10161965);
+    z-index:10;
+    padding:22px;
+    text-align:center
+}
+.panel {
+    max-width:520px;
+    padding:35px 25px
+}
+.english {
+    font:13px Georgia,serif;
+    color:#c8b98f;
+    letter-spacing:.3em
+}
+.panel h1 {
+    font-size:clamp(40px,9vw,65px);
+    margin:10px 0 9px;
+    letter-spacing:.18em;
+    color:#e4e5db;
+    font-weight:550
+}
+.panel p {
+    font-size:15px;
+    line-height:1.9;
+    color:#cdd2c6;
+    margin:15px 0 27px
+}
+.primary {
+    font-size:16px;
+    font-weight:600;
+    padding:13px 40px;
+    background:#9eaa96;
+    color:#202821;
+    border:1px solid #c8d2bf;
+    box-shadow:0 7px 30px #0006
+}
+.primary:hover {
+    background:#b9c4b0
+}
+.hidden {
+    display:none!important
+}
+.touch {
+    display:none;
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#pad {
+    position:absolute;
+    left:6%;
+    bottom:6%;
+    width:124px;
+    height:124px;
+    border:1px solid #d9e7dc5c;
+    border-radius:50%;
+    background:#111b2180;
+    pointer-events:auto;
+    touch-action:none
+}
+#knob {
+    position:absolute;
+    left:40px;
+    top:40px;
+    width:44px;
+    height:44px;
+    border:1px solid #dae4db80;
+    border-radius:50%;
+    background:#b8ccc63b;
+    pointer-events:none
+}
+.action {
+    position:absolute;
+    right:6%;
+    bottom:7%;
+    width:79px;
+    height:79px;
+    border-radius:50%;
+    pointer-events:auto;
+    touch-action:none;
+    background:#192227bb;
+    font-weight:650
+}
+#use {
+    right:26%;
+    bottom:5%;
+    width:61px;
+    height:61px;
+    font-size:14px
+}
+#use.ready {
+    border-color:#eac56e;
+    background:#796332c0
+}
+.label {
+    position:absolute;
+    pointer-events:none;
+    transform:translate(-50%,-100%);
+    font-size:12px;
+    white-space:nowrap;
+    padding:4px 7px;
+    color:#e1d4a8;
+    background:#1a1f21d0;
+    border:1px solid #bfc7b526;
+    border-radius:3px;
+    text-shadow:0 1px 3px #000
+}
+#labels {
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#stamina {
+    margin-top:7px;
+    width:100px;
+    background:#141b1e;
+    border:1px solid #b2c3aa44;
+    height:5px
+}
+#stamina i {
+    display:block;
+    height:100%;
+    width:100%;
+    background:#9cbaa1
+}
+@media(pointer:coarse),(max-width:700px) {
+    .touch {
+    display:block
+}
+#hint {
+    display:none
+}
+#top {
+    left:14px;
+    right:14px;
+    top:14px
+}
+#title {
+    font-size:18px
+}
+#state {
+    font-size:14px
+}
+#interact {
+    bottom:28%;
+    font-size:13px
+}
+#notice {
+    font-size:15px
+}
+}
+</style>
+</head>
+<body>
+<main id="game">
+<canvas id="canvas" tabindex="0" aria-label="静默逃离三维潜行游戏">
+</canvas>
+<div id="shade">
+</div>
+<div id="red">
+</div>
+<div id="hud">
+<div id="top">
+<div>
+<div id="title">静默逃离</div>
+<div class="sub" id="zone">废弃入口</div>
+<div class="progress" aria-label="逃生进度">
+<i id="progress">
+</i>
+</div>
+<div class="sub" id="distance">出口 104 m</div>
+<div id="stamina">
+<i id="stam">
+</i>
+</div>
+</div>
+<div>
+<div id="state">安全</div>
+<div id="detection">
+<i id="detect">
+</i>
+</div>
+<button id="pause">暂停</button>
+</div>
+</div>
+<div id="labels">
+</div>
+<div id="notice">
+</div>
+<div id="interact">
+</div>
+<div id="hint">WASD / 方向键 移动　 ·　 Shift 奔跑　 ·　 E 操作　 ·　 Q / R 旋转镜头　 ·　 Esc 暂停</div>
+<div class="touch">
+<div id="pad">
+<div id="knob">
+</div>
+</div>
+<button id="sprint" class="action">奔跑</button>
+<button id="use" class="action">操作</button>
+</div>
+</div>
+<div id="overlay">
+<div class="panel">
+<div class="english">SILENT ESCAPE</div>
+<h1 id="overTitle">静默逃离</h1>
+<p id="overText">穿越荒废的工业区，抵达北端出口。<br>避开红色监视区域，利用掩体与故障设备。<br>你没有武器，只有逃离。</p>
+<button class="primary" id="start">开始逃生</button>
+</div>
+</div>
+</main>
+
+
+<!-- 01-engine -->
+<script>
+"use strict";
+/**
+ * MICRO 3D ENGINE
+ * Coordinate system: Y-up, X sideways, forward = -Z. Units in metres.
+ * Engine has no knowledge of the level, player, robot or gameplay.
+ * Geometry is reusable; Node3D owns transforms; MeshNode adds geometry/material.
+ * All actual GL calls live in WebGLRenderer. No external libraries.
+ */
+const Math3D = (() => {
+    const TAU = Math.PI * 2;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const sub = (a, b) => a.map((v, i) => v - b[i]);
+    const scale = (v, k) => v.map(n => n * k);
+    const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+    const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ];
+    const normalize = v => scale(v, 1 / (Math.hypot(...v) || 1));
+    const angleDifference = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    const rotateTowards = (a, b, dt, speed = 7) =>
+        a + clamp(angleDifference(a, b), -dt * speed, dt * speed);
+    const identity = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+
+    function transformMatrix(position, size = [1,1,1], rotationY = 0) {
+        const [x,y,z] = position, [sx,sy,sz] = size;
+        const c = Math.cos(rotationY), s = Math.sin(rotationY);
+        return [c*sx,0,-s*sx,0, 0,sy,0,0, s*sz,0,c*sz,0, x,y,z,1];
+    }
+    function multiply(a, b) {
+        const result = new Array(16);
+        for (let j=0; j<4; j++) {
+            for (let i=0; i<4; i++) {
+                result[j*4+i] = a[i]*b[j*4] + a[i+4]*b[j*4+1]
+                    + a[i+8]*b[j*4+2] + a[i+12]*b[j*4+3];
+            }
+        }
+        return result;
+    }
+    function transformPoint(m, p, w = 1) {
+        return [
+            m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12]*w,
+            m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13]*w,
+            m[2]*p[0] + m[6]*p[1] + m[10]*p[2] + m[14]*w
+        ];
+    }
+    // Align a Y-axis primitive between two local joint positions.
+    function segmentMatrix(start, end, width, depth) {
+        const direction = sub(end, start), y = normalize(direction);
+        const guide = Math.abs(y[1]) > .95 ? [0,0,1] : [0,1,0];
+        const x = normalize(cross(y, guide)), z = normalize(cross(x, y));
+        return [...scale(x,width),0, ...direction,0, ...scale(z,depth),0, ...start,1];
+    }
+    function perspective(fov, aspect, near = .1, far = 150) {
+        const s = 1 / Math.tan(fov / 2);
+        return [s/aspect,0,0,0, 0,s,0,0, 0,0,(far+near)/(near-far),-1,
+            0,0,2*far*near/(near-far),0];
+    }
+    function lookAt(eye, target) {
+        const z = normalize(sub(eye,target)), x = normalize(cross([0,1,0],z));
+        const y = cross(z,x);
+        return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+            -dot(x,eye),-dot(y,eye),-dot(z,eye),1];
+    }
+    return {TAU,clamp,lerp,sub,scale,dot,cross,normalize,angleDifference,
+        rotateTowards,identity,transformMatrix,multiply,transformPoint,segmentMatrix,
+        perspective,lookAt};
+})();
+
+class Material {
+    constructor(name, color = [1,1,1], {unlit = false, opacity = 1} = {}) {
+        this.name = name;
+        this.color = color;
+        this.unlit = unlit;
+        this.opacity = opacity;
+    }
+    static fromColor(color, options) {
+        return new Material("Custom color", color, options);
+    }
+}
+const WHITE_MATERIAL = new Material("White");
+
+class Geometry {
+    constructor(name, vertices = [], dynamic = false) {
+        this.name = name;
+        this.vertices = new Float32Array(vertices);
+        this.dynamic = dynamic;
+        this.revision = 0;
+    }
+    update(vertices) {
+        this.vertices = new Float32Array(vertices);
+        this.revision++;
+    }
+    get vertexCount() { return this.vertices.length / 9; }
+}
+
+/** Geometry Builder: the ONLY place that writes interleaved position/normal/color. */
+class GeometryBuilder {
+    constructor() { this.vertices = []; }
+    triangle(a, b, c, color = [1,1,1]) {
+        const normal = Math3D.normalize(Math3D.cross(Math3D.sub(b,a),Math3D.sub(c,a)));
+        for (const point of [a,b,c]) this.vertices.push(...point,...normal,...color);
+        return this;
+    }
+    quad(a,b,c,d,color) {
+        return this.triangle(a,b,c,color).triangle(a,c,d,color);
+    }
+    append(geometry, matrix, material = WHITE_MATERIAL) {
+        const v = geometry.vertices;
+        for (let i=0; i<v.length; i+=9) {
+            const p = Math3D.transformPoint(matrix, v.subarray(i,i+3));
+            const n = Math3D.normalize(Math3D.transformPoint(matrix,v.subarray(i+3,i+6),0));
+            const color = material.color;
+            this.vertices.push(...p,...n,v[i+6]*color[0],v[i+7]*color[1],v[i+8]*color[2]);
+        }
+        return this;
+    }
+    build(name, dynamic = false) { return new Geometry(name, this.vertices, dynamic); }
+}
+
+const Primitive = {
+    box() {
+        const builder = new GeometryBuilder();
+        const p = [
+            [-.5,0,-.5],[.5,0,-.5],[.5,1,-.5],[-.5,1,-.5],
+            [-.5,0,.5],[.5,0,.5],[.5,1,.5],[-.5,1,.5]
+        ];
+        const faces = [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]];
+        for (const face of faces) builder.quad(...face.map(i=>p[i]));
+        return builder.build("Box");
+    },
+    /** Cross sections: [height, radiusX, radiusZ]. */
+    lathe(name, rings, sides = 8, skipFace = () => false, offsetZ = 0) {
+        const builder = new GeometryBuilder();
+        const point = ([y,rx,rz=rx],i) => [
+            Math.sin(i*Math3D.TAU/sides)*rx, y,
+            Math.cos(i*Math3D.TAU/sides)*rz+offsetZ
+        ];
+        for (let j=0; j<rings.length-1; j++) {
+            for (let i=0; i<sides; i++) {
+                if (skipFace(j,i)) continue;
+                builder.quad(point(rings[j],i),point(rings[j],i+1),
+                    point(rings[j+1],i+1),point(rings[j+1],i));
+            }
+        }
+        return builder.build(name);
+    },
+    disc(sides = 24) {
+        const builder = new GeometryBuilder();
+        for (let i=0; i<sides; i++) {
+            const a = i*Math3D.TAU/sides, b = (i+1)*Math3D.TAU/sides;
+            builder.triangle([0,0,0],[Math.sin(b),0,Math.cos(b)],[Math.sin(a),0,Math.cos(a)]);
+        }
+        return builder.build("Disc");
+    }
+};
+
+class Node3D {
+    constructor(name, {position=[0,0,0], size=[1,1,1], rotationY=0} = {}) {
+        this.name = name;
+        this.position = position;
+        this.size = size;
+        this.rotationY = rotationY;
+        this.children = [];
+        this.parent = null;
+        this.visible = true;
+        this.matrixOverride = null;
+    }
+    add(child) {
+        if (child.parent) child.parent.remove(child);
+        child.parent = this;
+        this.children.push(child);
+        return child;
+    }
+    remove(child) {
+        const index = this.children.indexOf(child);
+        if (index !== -1) {
+            this.children.splice(index,1);
+            child.parent = null;
+        }
+    }
+    get localMatrix() {
+        return this.matrixOverride ||
+            Math3D.transformMatrix(this.position,this.size,this.rotationY);
+    }
+    traverse(visitor, parentMatrix = Math3D.identity()) {
+        if (!this.visible) return;
+        const worldMatrix = Math3D.multiply(parentMatrix, this.localMatrix);
+        visitor(this,worldMatrix);
+        for (const child of this.children) child.traverse(visitor,worldMatrix);
+    }
+}
+class MeshNode extends Node3D {
+    constructor(name, geometry, material, transform = {}) {
+        super(name,transform);
+        this.geometry = geometry;
+        this.material = material;
+    }
+    static createBox({name, position, size, rotationY=0, material}) {
+        return new MeshNode(name,SharedGeometry.box,material,{position,size,rotationY});
+    }
+}
+
+/** Bakes static child meshes into a single draw call; scene tree stays editable. */
+class StaticBatch {
+    static fromTree(root) {
+        const builder = new GeometryBuilder();
+        root.traverse((node,matrix) => {
+            if (node instanceof MeshNode) builder.append(node.geometry,matrix,node.material);
+        });
+        return new MeshNode(root.name+" [BATCH]",builder.build(root.name),WHITE_MATERIAL);
+    }
+}
+
+class PerspectiveCamera {
+    constructor({position=[0,10,10],target=[0,0,0],fov=.87}={}) {
+        this.position=position;
+        this.target=target;
+        this.fov=fov;
+        this.aspect=1;
+        this.viewProjection=Math3D.identity();
+    }
+    update(width,height) {
+        this.aspect=width/height;
+        this.viewProjection=Math3D.multiply(
+            Math3D.perspective(this.fov,this.aspect),
+            Math3D.lookAt(this.position,this.target)
+        );
+    }
+    project([x,y,z],width,height) {
+        const m=this.viewProjection;
+        const X=m[0]*x+m[4]*y+m[8]*z+m[12];
+        const Y=m[1]*x+m[5]*y+m[9]*z+m[13];
+        const W=m[3]*x+m[7]*y+m[11]*z+m[15];
+        return [(X/W*.5+.5)*width,(-Y/W*.5+.5)*height,W];
+    }
+}
+
+class WebGLRenderer {
+    constructor(canvas) {
+        this.canvas=canvas;
+        this.gl=canvas.getContext("webgl",{alpha:false,antialias:true,powerPreference:"high-performance"});
+        if (!this.gl) throw new Error("WebGL not available");
+        this.buffers=new WeakMap();
+        this.initialize();
+    }
+    compile(kind,source) {
+        const gl=this.gl, shader=gl.createShader(kind);
+        gl.shaderSource(shader,source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        return shader;
+    }
+    initialize() {
+        const gl=this.gl, program=gl.createProgram();
+        gl.attachShader(program,this.compile(gl.VERTEX_SHADER,`
+            attribute vec3 aPosition;
+            attribute vec3 aNormal;
+            attribute vec3 aColor;
+            uniform mat4 uVP,uModel;
+            uniform vec3 uTint;
+            uniform float uLight;
+            varying mediump vec3 vColor;
+            varying mediump vec3 vWorld;
+            void main() {
+                vec4 world=uModel*vec4(aPosition,1.);
+                vWorld=world.xyz;
+                gl_Position=uVP*world;
+                vec3 n=normalize(mat3(uModel)*aNormal);
+                float lambert=max(dot(n,normalize(vec3(-.42,.87,.41))),0.);
+                vColor=aColor*uTint*mix(.53+.47*lambert,1.,uLight);
+            }
+        `));
+        gl.attachShader(program,this.compile(gl.FRAGMENT_SHADER,`
+            precision mediump float;
+            varying mediump vec3 vColor;
+            varying mediump vec3 vWorld;
+            uniform vec3 uCamera;
+            uniform float uAlpha;
+            void main() {
+                float fog=smoothstep(15.,57.,length(vWorld-uCamera));
+                gl_FragColor=vec4(mix(vColor,vec3(.20,.25,.25),fog*.88),uAlpha);
+            }
+        `));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+        this.attrib=["aPosition","aNormal","aColor"].map(n=>gl.getAttribLocation(program,n));
+        this.uniform={};
+        for (const name of ["uVP","uModel","uTint","uLight","uAlpha","uCamera"])
+            this.uniform[name]=gl.getUniformLocation(program,name);
+        for (const index of this.attrib) gl.enableVertexAttribArray(index);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.clearColor(.20,.25,.25,1);
+    }
+    resize() {
+        const canvas=this.canvas;
+        this.width=canvas.clientWidth||1;
+        this.height=canvas.clientHeight||1;
+        const ratio=Math.min(window.devicePixelRatio||1,1.6);
+        const w=Math.max(1,Math.round(this.width*ratio));
+        const h=Math.max(1,Math.round(this.height*ratio));
+        if (canvas.width!==w||canvas.height!==h) {
+            canvas.width=w; canvas.height=h;
+        }
+        this.gl.viewport(0,0,w,h);
+    }
+    beginFrame(camera) {
+        const gl=this.gl, u=this.uniform;
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        camera.update(this.width,this.height);
+        gl.uniformMatrix4fv(u.uVP,false,new Float32Array(camera.viewProjection));
+        gl.uniform3fv(u.uCamera,camera.position);
+    }
+    getBuffer(geometry) {
+        const gl=this.gl;
+        let entry=this.buffers.get(geometry);
+        if (!entry) {
+            entry={buffer:gl.createBuffer(),revision:-1};
+            this.buffers.set(geometry,entry);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);
+        if (entry.revision!==geometry.revision) {
+            gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,
+                geometry.dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+            entry.revision=geometry.revision;
+        }
+        return entry.buffer;
+    }
+    draw(geometry,matrix,material=WHITE_MATERIAL) {
+        if (!geometry.vertexCount) return;
+        const gl=this.gl, u=this.uniform;
+        this.getBuffer(geometry);
+        for (let i=0;i<3;i++) gl.vertexAttribPointer(this.attrib[i],3,gl.FLOAT,false,36,i*12);
+        gl.uniformMatrix4fv(u.uModel,false,new Float32Array(matrix));
+        gl.uniform3fv(u.uTint,material.color);
+        gl.uniform1f(u.uLight,material.unlit?1:0);
+        gl.uniform1f(u.uAlpha,material.opacity);
+        gl.drawArrays(gl.TRIANGLES,0,geometry.vertexCount);
+    }
+    render(root) {
+        root.traverse((node,matrix)=>{
+            if (node instanceof MeshNode) this.draw(node.geometry,matrix,node.material);
+        });
+    }
+    transparentPass(callback) {
+        const gl=this.gl;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        try { callback(); }
+        finally { gl.depthMask(true); gl.disable(gl.BLEND); }
+    }
+}
+
+class GameLoop {
+    constructor(update,render) {
+        this.update=update;
+        this.render=render;
+        this.last=0;
+    }
+    start() {
+        const frame = now => {
+            const dt=Math.min(.045,(now-this.last)/1000||.016);
+            this.last=now;
+            this.update(dt);
+            this.render(dt);
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    }
+}
+</script>
+
+<!-- 02-assets -->
+<script>
+/**
+ * GAME ASSETS
+ * Geometry profiles and the materials are the editable art assets.
+ * A profile row is [height, horizontalRadius, depthRadius], normalized.
+ * Changes here affect all instances of the geometry. No raw WebGL buffers.
+ */
+const SharedGeometry = {
+    box: Primitive.box(),
+    ellipsoid: Primitive.lathe("Ellipsoid", [
+        [0,0,0], [.12,.30,.31], [.35,.48,.50],
+        [.64,.50,.50], [.87,.34,.35], [1,0,0]
+    ], 10),
+    cylinder: Primitive.lathe("Cylinder", [
+        [0,0], [0,.5], [1,.5], [1,0]
+    ], 7),
+    taperedLimb: Primitive.lathe("Tapered limb", [
+        [0,0], [0,.41], [.18,.49], [.70,.47], [1,.33], [1,0]
+    ], 7),
+    torso: Primitive.lathe("Torso", [
+        [0,0], [0,.42,.31], [.27,.33,.25], [.60,.45,.31],
+        [.90,.49,.30], [1,.28,.23], [1,0]
+    ]),
+    coat: Primitive.lathe("Coat hem", [
+        [0,0], [0,.53,.36], [.18,.49,.34], [.80,.35,.26], [1,.32,.24], [1,0]
+    ]),
+    head: Primitive.lathe("Face silhouette", [
+        [0,0,0], [.06,.21,.20], [.24,.40,.35], [.52,.49,.44],
+        [.75,.48,.45], [.92,.32,.34], [1,0,0]
+    ], 12),
+    shoe: Primitive.lathe("Short boot", [
+        [0,0], [0,.5,.5], [.42,.50,.50], [.90,.33,.40], [1,0]
+    ]),
+    hairCap: Primitive.lathe("Hair cap", [
+        [.32,.46,.43], [.65,.51,.50], [.89,.40,.43], [1.05,0,0]
+    ], 12, (row,side)=>row===0 && [0,1,10,11].includes(side), -.03),
+    hairLock: Primitive.lathe("Individual hair lock", [
+        [0,0], [.15,.35,.22], [.58,.50,.31], [1,.33,.22], [1,0]
+    ], 6),
+    disc: Primitive.disc()
+};
+const makeMaterial = (name,color,options) => new Material(name,color,options);
+const Materials = {
+    concrete: makeMaterial("Concrete",[.43,.47,.45]),
+    darkConcrete: makeMaterial("Dark concrete",[.29,.33,.32]),
+    rust: makeMaterial("Rust",[.38,.29,.23]),
+    iron: makeMaterial("Iron",[.29,.36,.36]),
+    containerPaint: makeMaterial("Faded green paint",[.33,.39,.34]),
+    crateWood: makeMaterial("Crate wood",[.37,.30,.22]),
+    crateTop: makeMaterial("Crate top",[.45,.39,.29]),
+    screen: makeMaterial("Machine screen",[.2,.25,.27]),
+    statusRed: makeMaterial("Status red",[.48,.2,.15]),
+    statusOff: makeMaterial("Status off",[.08,.1,.1]),
+    concreteTop: makeMaterial("Concrete top",[.50,.53,.50]),
+    asphalt: makeMaterial("Asphalt",[.32,.36,.35]),
+    debris: makeMaterial("Debris",[.25,.29,.28]),
+    wall: makeMaterial("Factory wall",[.39,.42,.41]),
+    lamp: makeMaterial("Wall lamp",[.66,.57,.34]),
+    roadMark: makeMaterial("Road mark",[.53,.52,.34]),
+    switchOrange: makeMaterial("Orange switch",[.64,.34,.13]),
+    exitFloor: makeMaterial("Exit floor",[.41,.55,.43]),
+    exitLight: makeMaterial("Exit lamp",[.43,.70,.49]),
+    black: makeMaterial("Black clothing",[.105,.12,.125]),
+    fabric: makeMaterial("Coat fabric",[.145,.16,.165]),
+    skin: makeMaterial("Skin",[.87,.83,.76]),
+    whiteHair: makeMaterial("White hair",[.90,.91,.86]),
+    hairShade: makeMaterial("Hair shade",[.70,.76,.75]),
+    boots: makeMaterial("Black boot",[.09,.10,.10]),
+    metal: makeMaterial("Exposed metal",[.22,.26,.26]),
+    robotBlack: makeMaterial("Robot black",[.072,.083,.087]),
+    robotCoat: makeMaterial("Robot coat",[.12,.13,.135]),
+    redEye: makeMaterial("Red eye",[1,.09,.055],{unlit:true}),
+    eyeGlint: makeMaterial("Eye glint",[1,.52,.36],{unlit:true}),
+    eye: makeMaterial("Girl eye",[.12,.13,.145]),
+    eyeHighlight: makeMaterial("Eye highlight",[.94,.94,.92]),
+    eyebrow: makeMaterial("Eyebrow",[.37,.37,.35]),
+    lips: makeMaterial("Lips",[.48,.35,.34]),
+    seam: makeMaterial("Garment seam",[.22,.24,.24]),
+    robotFace: makeMaterial("Robot visor",[.115,.10,.10]),
+    girlShadow: makeMaterial("Girl shadow",[.15,.19,.19],{unlit:true,opacity:.68}),
+    robotShadow: makeMaterial("Robot shadow",[.13,.17,.17],{unlit:true,opacity:.75}),
+    dangerCone: makeMaterial("Vision cone",[.97,.15,.12],{unlit:true,opacity:.29}),
+    chaseCone: makeMaterial("Chase vision cone",[.97,.15,.12],{unlit:true,opacity:.43}),
+    spark: makeMaterial("Spark",[1,.57,.14],{unlit:true})
+};
+
+/* Prefab helper accepts readable position / size vectors and material names. */
+function addBox(parent,name,position,size,material,rotationY=0) {
+    return parent.add(MeshNode.createBox({name,position,size,material,rotationY}));
+}
+const CoverPrefabs = {
+    crate({size:[w,h,d]}) {
+        const root=new Node3D("Crate");
+        addBox(root,"Wooden body",[0,0,0],[w,h,d],Materials.crateWood);
+        addBox(root,"Lower strap",[0,h*.14,0],[w+.03,.1,d+.04],Materials.rust);
+        addBox(root,"Upper strap",[0,h*.82,0],[w+.03,.12,d+.04],Materials.darkConcrete);
+        for (const side of [-.4,.4])
+            addBox(root,"Reinforcement",[w*side,.03,0],[.1,h,d+.05],Materials.rust);
+        addBox(root,"Lid",[0,h,0],[w,.05,d],Materials.crateTop);
+        return root;
+    },
+    container({size:[w,h,d]}) {
+        const root=new Node3D("Container");
+        addBox(root,"Painted shell",[0,0,0],[w,h,d],Materials.containerPaint);
+        for (let x=-w/2+.21;x<w/2;x+=.45)
+            for (const side of [-1,1])
+                addBox(root,"Corrugation",[x,0,side*(d/2+.015)],[.06,h,.1],Materials.darkConcrete);
+        for (let z=-d/2+.25;z<d/2;z+=.45)
+            for (const side of [-1,1])
+                addBox(root,"Side rib",[side*(w/2+.015),0,z],[.10,h,.06],Materials.iron);
+        addBox(root,"Roof",[0,h,0],[w+.13,.10,d+.13],Materials.darkConcrete);
+        addBox(root,"Base",[0,.06,0],[w+.13,.12,d+.13],Materials.darkConcrete);
+        return root;
+    },
+    machine({size:[w,h,d]}) {
+        const root=new Node3D("Industrial machine");
+        addBox(root,"Base",[0,0,0],[w,.25,d],Materials.darkConcrete);
+        addBox(root,"Housing",[0,.25,0],[w*.95,h-.25,d*.95],Materials.iron);
+        addBox(root,"Control screen",[0,h*.65,d*.485],[w*.72,h*.25,.08],Materials.screen);
+        for (let i=-1;i<=1;i++)
+            addBox(root,"Status indicator",[i*w*.21,h*.72,d*.54],[.08,.10,.035],
+                i===1?Materials.statusRed:Materials.statusOff);
+        addBox(root,"Vertical pipe",[w*.3,h,0],[.16,.6,.16],Materials.rust);
+        addBox(root,"Cross pipe",[0,h+.55,0],[w*.75,.14,.19],Materials.rust);
+        return root;
+    },
+    block({size:[w,h,d]}) {
+        const root=new Node3D("Concrete barrier");
+        addBox(root,"Barrier",[0,0,0],[w,h,d],Materials.concrete);
+        addBox(root,"Cap",[0,h,0],[w+.03,.06,d+.03],Materials.concreteTop);
+        addBox(root,"Footing",[0,.1,0],[w+.05,.12,d+.05],Materials.darkConcrete);
+        if (h>1.5)
+            for (let i=1;i<h/.65;i++)
+                addBox(root,"Joint",[0,i*.65,0],[w+.01,.025,d+.01],Materials.darkConcrete);
+        return root;
+    }
+};
+
+/** Named rig parts are persistent scene nodes, updated in local coordinates. */
+class CharacterRig extends Node3D {
+    constructor(name) {
+        super(name);
+        this.parts=new Map();
+        this.body=this.add(new Node3D("Body"));
+        this.head=this.add(new Node3D("Head"));
+        this.shadow=this.add(new Node3D("Shadow"));
+    }
+    syncTransform(actor) {
+        this.position=[actor.x,0,actor.z];
+        this.rotationY=actor.dir;
+    }
+    part(name,geometry,position,size,material,{parent=this.body,rotationY=0}={}) {
+        let node=this.parts.get(name);
+        if (!node) {
+            node=parent.add(new MeshNode(name,geometry,material));
+            this.parts.set(name,node);
+        }
+        node.position=position;
+        node.size=size;
+        node.rotationY=rotationY;
+        node.matrixOverride=null;
+        node.material=material;
+        return node;
+    }
+    segment(name,geometry,start,end,width,depth,material) {
+        const node=this.part(name,geometry,start,[1,1,1],material);
+        node.matrixOverride=Math3D.segmentMatrix(start,end,width,depth);
+        return node;
+    }
+}
+class WhiteHairGirl extends CharacterRig {
+    constructor() {
+        super("White-haired girl");
+        // Independent Head subtree inherits the player's position and body yaw.
+        const g=SharedGeometry, m=Materials;
+        this.facePart("Face",g.head,[0,0,0],[.325,.405,.302],m.skin);
+        this.facePart("Hair cap",g.hairCap,[0,.006,-.008],[.353,.419,.334],m.whiteHair);
+        for (const side of [-1,1]) {
+            const tag=side<0?"Left":"Right";
+            this.facePart(tag+" side hair",g.hairLock,[side*.126,-.012,-.015],
+                [.122,.375,.195],m.hairShade,side*.14);
+            this.facePart(tag+" rear hair",g.hairLock,[side*.09,-.095,-.11],
+                [.16,.42,.20],m.whiteHair,side*.11);
+            this.facePart(tag+" bangs",g.hairLock,[side*.074,.22,.105],
+                [.116,.182,.10],m.whiteHair,side*-.08);
+            this.facePart(tag+" eye",g.box,[side*.067,.198,.125],[.047,.025,.014],m.eye);
+            this.facePart(tag+" eye light",g.box,[side*.067+.009,.213,.134],
+                [.009,.009,.005],m.eyeHighlight);
+            this.facePart(tag+" eyebrow",g.box,[side*.067,.241,.126],
+                [.043,.009,.012],m.eyebrow);
+        }
+        this.facePart("Rear fringe",g.hairLock,[0,.065,-.103],[.185,.34,.15],m.hairShade);
+        this.facePart("Front fringe",g.hairLock,[-.032,.265,.126],[.146,.16,.098],m.whiteHair,.06);
+        this.facePart("Short fringe",g.hairLock,[.078,.25,.107],[.09,.17,.09],m.hairShade,-.14);
+        this.facePart("Nose",g.ellipsoid,[0,.150,.137],[.035,.052,.045],m.skin);
+        this.facePart("Mouth",g.box,[0,.10,.125],[.040,.009,.012],m.lips);
+        this.part("Ground shadow",g.disc,[0,.011,0],[.36,1,.48],m.girlShadow,{parent:this.shadow});
+    }
+    facePart(name,geometry,position,size,material,rotationY=0) {
+        return this.part(name,geometry,position,size,material,{parent:this.head,rotationY});
+    }
+}
+class PatrolRobotModel extends CharacterRig {
+    constructor() {
+        super("Patrol robot");
+        this.part("Ground shadow",SharedGeometry.disc,[0,.013,0],[.48,1,.48],
+            Materials.robotShadow,{parent:this.shadow});
+    }
+}
+
+/** ANIMATION: pose calculations only. No cameras, input, WebGL or AI here. */
+const GirlAnimation = {
+    update(rig,actor,clock) {
+        rig.syncTransform(actor);
+        const g=SharedGeometry,m=Materials,{clamp,lerp}=Math3D;
+        const phase=actor.step, run=clamp(actor.pose-1,0,1);
+        const walking=clamp(actor.pose,0,1), idle=1-walking;
+        const sway=Math.sin(phase)*.05*walking;
+        const bob=walking*Math.abs(Math.sin(phase))*.035;
+        const hip=lerp(.44,.77,walking)+run*.12+bob;
+        const lean=lerp(.28,.21,walking)+run*.09;
+        const spine=hip+.30, neck=hip+.52;
+        const pelvis=[0,hip,-.04], shoulder=[sway,spine+.13,lean*.7];
+        const throat=[sway,neck,lean];
+        // Legs: crouched at idle, extended with short alternating steps during movement.
+        for (const side of [-1,1]) {
+            const tag=side<0?"Left":"Right";
+            const a=phase+(side===1?Math.PI:0);
+            const stride=Math.sin(a)*(.22+run*.18)*walking;
+            const kneeBend=Math.max(0,Math.cos(a))*.11*walking;
+            const foot=[side*.105,.045,stride-idle*.10];
+            const knee=[side*.106,lerp(.27,.42,walking)+run*.05,
+                lerp(.25,.075,walking)+stride*.50+kneeBend];
+            rig.segment(tag+" thigh",g.taperedLimb,[side*.09,hip,-.04],knee,.125,.13,m.black);
+            rig.segment(tag+" shin",g.taperedLimb,knee,foot,.093,.10,m.skin);
+            rig.part(tag+" boot",g.shoe,[foot[0],.018,foot[2]+.045],[.15,.14,.27],m.boots);
+        }
+        rig.segment("Coat hem",g.coat,[0,hip-.23,-.035],pelvis,.44,.32,m.black);
+        rig.segment("Upper body",g.torso,[0,hip-.015,-.04],[sway,spine+.16,lean*.75],.41,.34,m.fabric);
+        rig.part("Collar",g.taperedLimb,[sway,spine+.09,lean*.84],[.25,.13,.22],m.black);
+        rig.part("Front seam",g.box,[sway-.012,hip+.09,lean*.45+.16],[.018,.25,.018],m.seam);
+        rig.segment("Neck",g.cylinder,shoulder,throat,.115,.115,m.skin);
+        // Arms fold defensively when idle, then swing with the movement phase.
+        for (const side of [-1,1]) {
+            const tag=side<0?"Left":"Right";
+            const a=phase+(side===1?0:Math.PI);
+            const swing=Math.sin(a)*.18*walking*(1+run*.55);
+            const upper=[sway+side*.17,spine+.14,lean*.72];
+            const elbow=[sway+side*.19,hip+.14,lean*.84+.11*idle+swing*.6];
+            const hand=[sway+side*.15,hip+.01+idle*.20+run*.08,lean*.83+.19*idle+swing];
+            rig.segment(tag+" upper arm",g.taperedLimb,upper,elbow,.112,.12,m.fabric);
+            rig.segment(tag+" forearm",g.taperedLimb,elbow,hand,.092,.10,m.black);
+            rig.part(tag+" hand",g.ellipsoid,[hand[0],hand[1]-.065,hand[2]],[.093,.125,.091],m.skin);
+        }
+        rig.head.position=[sway,neck-.035,lean+.02];
+        rig.head.rotationY=actor.headYaw;
+        const blink=Math.abs(Math.sin(clock*.83+.9))>.997?.005:.025;
+        rig.parts.get("Left eye").size=[.047,blink,.014];
+        rig.parts.get("Right eye").size=[.047,blink,.014];
+    }
+};
+const RobotAnimation = {
+    update(rig,actor) {
+        rig.syncTransform(actor);
+        const g=SharedGeometry,m=Materials;
+        const t=actor.anim,moving=actor.moving?1:0;
+        const bob=Math.abs(Math.sin(t))*.035*moving,hip=.89+bob,top=1.52+bob;
+        for (const side of [-1,1]) {
+            const tag=side<0?"Left":"Right";
+            const swing=Math.sin(t+(side===1?Math.PI:0))*.25*moving;
+            const knee=[side*.18,.45,swing*.54],foot=[side*.18,.07,swing];
+            rig.segment(tag+" thigh",g.taperedLimb,[side*.17,hip,0],knee,.24,.21,m.robotBlack);
+            rig.part(tag+" knee",g.ellipsoid,[knee[0],knee[1]-.11,knee[2]],[.23,.25,.23],m.metal);
+            rig.segment(tag+" shin",g.taperedLimb,knee,foot,.19,.15,m.robotCoat);
+            rig.part(tag+" boot",g.shoe,[foot[0],.012,foot[2]+.07],[.27,.16,.39],m.metal);
+        }
+        rig.segment("Coat",g.coat,[0,hip-.32,-.035],[0,hip+.29,0],.69,.51,m.robotBlack);
+        rig.segment("Torso",g.torso,[0,hip,0],[0,top,0],.72,.44,m.robotCoat);
+        rig.part("Chest panel",g.box,[0,hip+.19,.22],[.35,.29,.06],m.robotBlack);
+        for (const side of [-1,1]) {
+            const tag=side<0?"Left":"Right";
+            const swing=Math.sin(t+(side===1?0:Math.PI))*.14*moving;
+            const shoulder=[side*.39,top-.03,0],elbow=[side*.41,hip+.15,swing];
+            const hand=[side*.39,hip-.14,swing*1.2];
+            rig.part(tag+" shoulder plate",g.box,[shoulder[0],top-.16,0],[.27,.24,.34],m.robotBlack);
+            rig.segment(tag+" upper arm",g.taperedLimb,shoulder,elbow,.23,.22,m.robotCoat);
+            rig.segment(tag+" forearm",g.taperedLimb,elbow,hand,.17,.15,m.robotBlack);
+            rig.part(tag+" hand",g.box,[hand[0],hand[1]-.08,hand[2]],[.19,.17,.18],m.metal);
+        }
+        rig.part("Neck",g.cylinder,[0,top,0],[.21,.15,.21],m.metal);
+        rig.head.position=[0,top,0];
+        const parent=rig.head;
+        rig.part("Helmet",g.head,[0,.12,0],[.49,.43,.41],m.robotBlack,{parent});
+        rig.part("Visor",g.box,[0,.29,.188],[.28,.13,.04],m.robotFace,{parent});
+        rig.part("Single red eye",g.ellipsoid,[0,.297,.224],[.115,.115,.07],m.redEye,{parent});
+        rig.part("Red eye glint",g.ellipsoid,[0,.325,.249],[.045,.048,.04],m.eyeGlint,{parent});
+    }
+};
+</script>
+
+<!-- 03-level -->
+<script>
+/**
+ * LEVEL DATA — Edit this section to redesign the game without touching engine code.
+ * position = [x, y, z]; size = [width, height, depth].
+ * Five patrol lanes and two traversable sides are copied from the original level.
+ */
+const LEVEL_01 = {
+    name: "废弃工业区",
+    bounds: {left:-11,right:11,near:3,far:-108},
+    spawn: [0,0,1],
+    switch: [-8.1,0,-43.1],
+    device: [8.4,0,-52.2],
+    exit: [0,0,-106],
+    covers: [
+        {type:"crate", position:[-6,0,-4], size:[3.3,2.2,2.7]},
+        {type:"container", position:[5.4,0,-6], size:[3.5,2.5,2.7]},
+        {type:"block", position:[0,0,-9], size:[3.0,1.15,2.4]},
+        {type:"block", position:[-8,0,-10], size:[1.9,1.1,1.8]},
+        {type:"block", position:[8,0,-10], size:[2,1.1,1.8]},
+        {type:"container", position:[-6.5,0,-19], size:[3.2,2.6,3.0]},
+        {type:"machine", position:[5.7,0,-20], size:[2.7,2.1,3]},
+        {type:"crate", position:[0,0,-23], size:[3.5,1.35,2.8]},
+        {type:"block", position:[-8.2,0,-25], size:[2,1.1,2]},
+        {type:"block", position:[8.2,0,-25], size:[2,1.1,2]},
+        {type:"machine", position:[-5.9,0,-29], size:[3.4,2.2,2.8]},
+        {type:"container", position:[6,0,-30], size:[3.4,2.6,3.2]},
+        {type:"block", position:[0,0,-32], size:[2.6,1.15,1.6]},
+        {type:"container", position:[-5.5,0,-40], size:[3.6,2.5,3.3]},
+        {type:"machine", position:[5.7,0,-41], size:[3.4,2.4,3.2]},
+        {type:"block", position:[0,0,-44], size:[3.4,1.15,2.5]},
+        {type:"crate", position:[-8.5,0,-47], size:[1.6,1.4,2.1]},
+        {type:"container", position:[5.0,0,-47], size:[3.3,2.3,2.5]},
+        {type:"machine", position:[-5.6,0,-51], size:[3.3,2.3,2.3]},
+        {type:"block", position:[0,0,-53], size:[3,1.25,2.9]},
+        {type:"block", position:[5.5,0,-53], size:[2,1.15,2]},
+        {type:"container", position:[-6.2,0,-63], size:[3.3,2.6,3.2]},
+        {type:"machine", position:[6.1,0,-64], size:[3.4,2.2,3.1]},
+        {type:"block", position:[0,0,-67], size:[3.5,1.2,2.6]},
+        {type:"block", position:[-8.2,0,-69], size:[2.0,1.2,1.8]},
+        {type:"block", position:[8.2,0,-69], size:[2,1.2,1.8]},
+        {type:"container", position:[-5.6,0,-73], size:[3.4,2.5,2.8]},
+        {type:"machine", position:[5.8,0,-74], size:[3.5,2.2,3.1]},
+        {type:"crate", position:[0,0,-76], size:[3,1.25,2]},
+        {type:"container", position:[-6,0,-85], size:[3.5,2.6,3]},
+        {type:"machine", position:[6,0,-85], size:[3.5,2.3,3]},
+        {type:"block", position:[0,0,-88], size:[3.5,1.15,2.6]},
+        {type:"block", position:[-8.2,0,-90], size:[2,1.15,1.6]},
+        {type:"block", position:[8.2,0,-90], size:[2,1.15,1.6]},
+        {type:"container", position:[-6.5,0,-98], size:[3.2,2.4,2.8]},
+        {type:"container", position:[6.5,0,-98], size:[3.2,2.4,2.8]},
+        {type:"block", position:[0,0,-102], size:[3.6,1.15,2.3]},
+    ],
+    robots: [
+        {route:[[-9,-14],[9,-14]], initialYaw: Math.PI/2, startWait:.4},
+        {route:[[9,-36],[-9,-36]], initialYaw:-Math.PI/2, startWait:1.3},
+        {route:[[-9,-58],[9,-58]], initialYaw: Math.PI/2, startWait:2.2},
+        {route:[[9,-80],[-9,-80]], initialYaw:-Math.PI/2, startWait:3.1},
+        {route:[[-9,-94],[9,-94]], initialYaw: Math.PI/2, startWait:4.0}
+    ]
+};
+const CONFIG = {
+    movement: {walkSpeed:2.65, runSpeed:4.9, radius:.27, staminaUse:19, staminaRecover:18},
+    robot: {patrolSpeed:1.92, investigateSpeed:2.35, chaseSpeed:3.5, returnSpeed:2.15,
+        radius:.33, visionRange:7.1, visionAngle:80*Math.PI/180,
+        chaseRange:9.3, chaseAngle:110*Math.PI/180, captureDistance:.82,
+        investigationSeconds:8, searchSeconds:3.5},
+    switch: {useDistance:1.85, attractionRange:25, cooldown:21, deviceSeconds:10.5}
+};
+
+class SeededRandom {
+    constructor(seed=2432) {this.seed=seed;}
+    next() {this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296;}
+}
+class LevelLoader {
+    constructor(data, random) {
+        this.data=data;
+        this.random=random;
+        this.root=new Node3D("Environment");
+        this.obstacles=[];
+    }
+    group(name) {return this.root.add(new Node3D(name));}
+    build() {
+        this.buildGround();
+        this.buildWalls();
+        this.buildPipes();
+        this.buildRoadMarks();
+        this.buildCovers();
+        this.buildInteraction();
+        this.buildExit();
+        return {
+            scene:this.root,
+            batch:StaticBatch.fromTree(this.root),
+            bounds:this.data.bounds,
+            obstacles:this.obstacles
+        };
+    }
+    buildGround() {
+        const group=this.group("Ground");
+        const rnd=()=>this.random.next();
+        addBox(group,"Foundation",[0,-.4,-52.5],[24,.4,115],Materials.asphalt);
+        for(let iz=0;iz<28;iz++) for(let ix=0;ix<6;ix++) {
+            const v=.35+rnd()*.035;
+            addBox(group,"Industrial floor tile",[-10+ix*4,-.035,3-iz*4],
+                [3.985,.036,3.985],Material.fromColor([v*.94,v,v*.97]));
+        }
+        for(let i=0;i<175;i++){
+            const x=(rnd()-.5)*21,z=2-rnd()*109;
+            addBox(group,"Ground debris",[x,.003,z],[.06+rnd()*.26,.012,.06+rnd()*.5],
+                Materials.debris,rnd()*Math3D.TAU);
+        }
+    }
+    buildWalls() {
+        const walls=this.group("Factory walls");
+        for(let i=0;i<20;i++){
+            const z=-2-i*5.5;
+            for(const x of [-11.8,11.8]){
+                const panel=walls.add(new Node3D("Wall module",{position:[x,0,z]}));
+                addBox(panel,"Concrete panel",[0,0,0],[.75,2.9+this.random.next()*1.4,5.45],Materials.wall);
+                addBox(panel,"Footing",[0,0,0],[.92,.25,5.5],Materials.darkConcrete);
+                addBox(panel,"Beam",[0,2.2,0],[.86,.14,5.5],Materials.darkConcrete);
+                addBox(panel,"Rusty fixture",[0,3.1,-.8],[1.08,.3,.7],Materials.rust);
+                if(i%2===0){
+                    addBox(panel,"Pillar",[0,0,1.4],[1.14,4.35,.54],Materials.darkConcrete);
+                    addBox(panel,"Pipe bracket",[0,3.65,1.4],[.95,.12,1.3],Materials.iron);
+                }
+            }
+        }
+    }
+    buildPipes() {
+        const group=this.group("Pipework and lamps");
+        for(const side of [-1,1]) for(let i=0;i<13;i++){
+            const z=-5-i*8;
+            addBox(group,"Pipe",[side*11.25,3.2,z],[.32,.32,7.94],Materials.rust);
+            addBox(group,"Pipe connector",[side*11.2,3.05,z-2.8],[.45,.43,.45],Materials.darkConcrete);
+            if(i%3===0){
+                addBox(group,"Light bracket",[side*10.95,3.1,z],[.35,.19,1.3],Materials.iron);
+                addBox(group,"Lamp",[side*10.7,2.96,z],[.14,.16,.75],Materials.lamp);
+            }
+        }
+    }
+    buildRoadMarks() {
+        const group=this.group("Road markings");
+        for(let i=0;i<21;i++){
+            const z=-i*5.2;
+            for(const x of [-2.4,2.4])
+                addBox(group,"Road marking",[x,.012,z],[.09,.008,1.7],Materials.roadMark);
+        }
+    }
+    buildCovers() {
+        const group=this.group("Cover objects");
+        for(const entry of this.data.covers){
+            const [x,y,z]=entry.position,[w,h,d]=entry.size;
+            const prefab=CoverPrefabs[entry.type];
+            if(!prefab) throw new Error("Unknown prefab: "+entry.type);
+            const node=prefab(entry);
+            node.position=[x,y,z];
+            group.add(node);
+            // Collision and vision share the exact same cover dimensions.
+            this.obstacles.push({x,z,w,h,d,left:x-w/2,right:x+w/2,near:z+d/2,far:z-d/2});
+        }
+    }
+    buildInteraction(){
+        const controls=this.root.add(new Node3D("Control switch",{position:this.data.switch}));
+        addBox(controls,"Stand",[0,0,0],[.55,1.08,.58],Materials.darkConcrete);
+        addBox(controls,"Housing",[0,1.08,0],[.73,.38,.68],Materials.iron);
+        addBox(controls,"Switch",[0,1.21,.35],[.18,.15,.05],Materials.switchOrange);
+        const device=this.root.add(new Node3D("Faulty device",{position:this.data.device}));
+        addBox(device,"Base",[0,0,0],[1.15,.31,.94],Materials.darkConcrete);
+        addBox(device,"Motor",[0,.31,0],[.88,1.05,.73],Materials.iron);
+        addBox(device,"Rusty housing",[0,1.36,0],[.35,.28,.35],Materials.rust);
+        addBox(device,"Cap",[0,1.57,0],[.2,.14,.2],Materials.darkConcrete);
+    }
+    buildExit(){
+        let group=this.group("Escape gate");
+        for(const x of [-5.7,5.7])
+            addBox(group,"End wall",[x,0,-108],[10.2,4.2,.8],Materials.concrete);
+        for(const x of [-2,2])
+            addBox(group,"Gate post",[x,0,-107.4],[.48,4,.9],Materials.darkConcrete);
+        addBox(group,"Gate beam",[0,3.75,-107.4],[4.4,.55,.9],Materials.darkConcrete);
+        addBox(group,"Exit floor",[0,.015,-106.15],[3.2,.025,2.1],Materials.exitFloor);
+        addBox(group,"Exit light",[0,3.55,-106.89],[1.8,.14,.06],Materials.exitLight);
+    }
+}
+</script>
+
+<!-- 04-physics -->
+<script>
+/**
+ * COLLISION AND NAVIGATION
+ * Top-down 2D collision is sufficient for this single-level 3D stealth game.
+ * Collider height also drives the ray-clipped vision fan.
+ */
+class CollisionWorld {
+    constructor(bounds,obstacles){
+        this.bounds=bounds;
+        this.obstacles=obstacles;
+    }
+    isFree(x,z,radius=.27){
+        const b=this.bounds;
+        if(x<b.left+radius||x>b.right-radius||z<b.far+radius||z>b.near-radius)return false;
+        return !this.obstacles.some(o=>x>o.left-radius&&x<o.right+radius&&
+            z>o.far-radius&&z<o.near+radius);
+    }
+    move(actor,dx,dz,radius=.27){
+        const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
+        for(let i=0;i<steps;i++){
+            if(this.isFree(actor.x+dx/steps,actor.z,radius)) actor.x+=dx/steps;
+            if(this.isFree(actor.x,actor.z+dz/steps,radius)) actor.z+=dz/steps;
+        }
+    }
+    static rayBox(x,z,dx,dz,b){
+        let low=0,high=1e6;
+        for(const [p,d,min,max] of [[x,dx,b.left,b.right],[z,dz,b.far,b.near]]){
+            if(Math.abs(d)<1e-8){
+                if(p<min||p>max)return Infinity;
+            }else{
+                let near=(min-p)/d,far=(max-p)/d;
+                if(near>far)[near,far]=[far,near];
+                low=Math.max(low,near);
+                high=Math.min(high,far);
+                if(low>high)return Infinity;
+            }
+        }
+        return high<.0001?Infinity:low;
+    }
+    rayDistance(x,z,dx,dz,range,minHeight){
+        let end=range;
+        for(const obstacle of this.obstacles){
+            if(obstacle.h+1e-4<minHeight)continue;
+            end=Math.min(end,CollisionWorld.rayBox(x,z,dx,dz,obstacle));
+        }
+        const b=this.bounds;
+        if(dx>0)end=Math.min(end,(b.right-x)/dx);
+        else if(dx<0)end=Math.min(end,(b.left-x)/dx);
+        if(dz>0)end=Math.min(end,(b.near-z)/dz);
+        else if(dz<0)end=Math.min(end,(b.far-z)/dz);
+        return Math.max(0,end);
+    }
+    lineFree(x,z,X,Z,radius=.31){
+        const dx=X-x,dz=Z-z,n=Math.ceil(Math.hypot(dx,dz)/.25);
+        for(let i=1;i<=n;i++)
+            if(!this.isFree(x+dx*i/n,z+dz*i/n,radius))return false;
+        return true;
+    }
+}
+class NavigationGrid {
+    constructor(world,cell=.8){
+        this.world=world;
+        this.cell=cell;
+        this.cols=Math.ceil((world.bounds.right-world.bounds.left)/cell);
+        this.rows=Math.ceil((world.bounds.near-world.bounds.far)/cell);
+        this.grid=new Uint8Array(this.cols*this.rows);
+        for(let j=0;j<this.rows;j++)for(let i=0;i<this.cols;i++)
+            this.grid[j*this.cols+i]=world.isFree(this.x(i),this.z(j),.35)?1:0;
+    }
+    x(i){return this.world.bounds.left+this.cell/2+i*this.cell;}
+    z(j){return this.world.bounds.near-this.cell/2-j*this.cell;}
+    nearestCell(x,z){
+        const {clamp}=Math3D;
+        const i=clamp(Math.round((x-this.world.bounds.left-this.cell/2)/this.cell),0,this.cols-1);
+        const j=clamp(Math.round((this.world.bounds.near-this.cell/2-z)/this.cell),0,this.rows-1);
+        let best=-1,distance=Infinity;
+        for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){
+            const ni=i+di,nj=j+dj;
+            if(ni<0||ni>=this.cols||nj<0||nj>=this.rows)continue;
+            const id=nj*this.cols+ni;
+            if(this.grid[id]){
+                const d=Math.hypot(this.x(ni)-x,this.z(nj)-z);
+                if(d<distance){best=id;distance=d;}
+            }
+        }
+        return best;
+    }
+    findPath(x,z,X,Z){
+        if(this.world.lineFree(x,z,X,Z))return [[X,Z]];
+        const start=this.nearestCell(x,z),goal=this.nearestCell(X,Z);
+        if(start<0||goal<0)return [];
+        const count=this.cols*this.rows;
+        const f=new Float32Array(count),cost=new Float32Array(count);
+        const previous=new Int32Array(count),closed=new Uint8Array(count);
+        cost.fill(Infinity);previous.fill(-1);
+        const open=[start],tx=goal%this.cols,tz=Math.floor(goal/this.cols);
+        const heuristic=id=>Math.hypot(id%this.cols-tx,Math.floor(id/this.cols)-tz);
+        cost[start]=0;f[start]=heuristic(start);
+        let found=false;
+        const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        while(open.length){
+            let best=0;
+            for(let i=1;i<open.length;i++)if(f[open[i]]<f[open[best]])best=i;
+            const id=open[best];
+            open[best]=open[open.length-1];open.pop();
+            if(closed[id])continue;
+            if(id===goal){found=true;break;}
+            closed[id]=1;
+            const ix=id%this.cols,iz=Math.floor(id/this.cols);
+            for(const [dx,dz] of directions){
+                const a=ix+dx,b=iz+dz;
+                if(a<0||a>=this.cols||b<0||b>=this.rows)continue;
+                const n=b*this.cols+a;
+                if(!this.grid[n]||closed[n])continue;
+                if(dx&&dz&&(!this.grid[iz*this.cols+a]||!this.grid[b*this.cols+ix]))continue;
+                const v=cost[id]+(dx&&dz?1.414:1);
+                if(v<cost[n]){
+                    cost[n]=v;previous[n]=id;f[n]=v+heuristic(n);open.push(n);
+                }
+            }
+        }
+        if(!found)return [];
+        const reverse=[];
+        let id=goal;
+        while(id!==start&&id>=0){
+            reverse.push([this.x(id%this.cols),this.z(Math.floor(id/this.cols))]);
+            id=previous[id];
+        }
+        if(id<0)return [];
+        reverse.reverse();
+        if(!reverse.length)reverse.push([this.x(goal%this.cols),this.z(Math.floor(goal/this.cols))]);
+        if(this.world.isFree(X,Z,.35))reverse.push([X,Z]);
+        // Simplify only where the direct segment is collision-free.
+        const result=[];
+        let px=x,pz=z;
+        while(reverse.length){
+            let k=0;
+            for(let i=Math.min(reverse.length-1,14);i>0;i--){
+                if(this.world.lineFree(px,pz,reverse[i][0],reverse[i][1],.35)){k=i;break;}
+            }
+            const q=reverse[k];result.push(q);
+            px=q[0];pz=q[1];reverse.splice(0,k+1);
+        }
+        return result;
+    }
+}
+class VisionSensor {
+    constructor(world,config){
+        this.world=world;
+        this.config=config;
+    }
+    parameters(robot,player){
+        const chase=robot.state==="chase";
+        return {
+            range:chase?this.config.chaseRange:this.config.visionRange,
+            arc:chase?this.config.chaseAngle:this.config.visionAngle,
+            coverHeight:player.run?1.58:1.02
+        };
+    }
+    canSee(robot,player){
+        const dx=player.x-robot.x,dz=player.z-robot.z,distance=Math.hypot(dx,dz);
+        const {range,arc,coverHeight}=this.parameters(robot,player);
+        if(distance>range)return false;
+        if(distance<.08)return true;
+        if(Math.abs(Math3D.angleDifference(robot.dir,Math.atan2(dx,dz)))>arc/2)return false;
+        return this.world.rayDistance(robot.x,robot.z,dx/distance,dz/distance,range,coverHeight)>=distance-.03;
+    }
+    buildFan(robot,player){
+        const {range,arc,coverHeight}=this.parameters(robot,player);
+        const angles=[];
+        for(let i=0;i<=42;i++)angles.push(robot.dir-arc/2+i*arc/42);
+        // Cast around obstacle corners so the wedge ends sharply at visible walls.
+        for(const b of this.world.obstacles){
+            if(b.h<coverHeight||Math.hypot(b.x-robot.x,b.z-robot.z)>range+Math.max(b.w,b.d))continue;
+            for(const x of [b.left,b.right])for(const z of [b.far,b.near]){
+                const a=Math3D.angleDifference(robot.dir,Math.atan2(x-robot.x,z-robot.z));
+                if(Math.abs(a)<arc/2){
+                    for(const delta of [-.001,0,.001])
+                        angles.push(robot.dir+Math3D.clamp(a+delta,-arc/2,arc/2));
+                }
+            }
+        }
+        angles.sort((a,b)=>a-b);
+        const points=angles.map(a=>{
+            const dx=Math.sin(a),dz=Math.cos(a);
+            const d=this.world.rayDistance(robot.x,robot.z,dx,dz,range,coverHeight);
+            return [robot.x+dx*d,.027,robot.z+dz*d];
+        });
+        const builder=new GeometryBuilder();
+        for(let i=1;i<points.length;i++)builder.triangle([robot.x,.027,robot.z],points[i],points[i-1]);
+        return builder.vertices;
+    }
+}
+</script>
+
+<!-- 05-gameplay -->
+<script>
+/** GAMEPLAY — Player, robot AI, switch, particles, camera, HUD. */
+const $ = id=>document.getElementById(id);
+class PlayerController {
+    constructor(config,world){
+        this.config=config;this.world=world;
+    }
+    create(x,z){
+        return {x,z,dir:Math.PI,pose:0,step:0,run:false,move:false,stamina:100,alert:0,headYaw:0};
+    }
+    update(player,input,camera,clock,dt){
+        const [dx,dz]=input.motion(camera.yaw),{clamp,lerp,rotateTowards}=Math3D;
+        const cfg=this.config;
+        player.move=Math.hypot(dx,dz)>.07;
+        player.run=player.move&&(input.keys.shift||input.sprintHeld)&&player.stamina>2;
+        player.stamina=clamp(player.stamina+dt*(player.run?-cfg.staminaUse:cfg.staminaRecover),0,100);
+        if(player.move){
+            player.dir=rotateTowards(player.dir,Math.atan2(dx,dz),dt,9);
+            const speed=player.run?cfg.runSpeed:cfg.walkSpeed;
+            this.world.move(player,dx*dt*speed,dz*dt*speed,cfg.radius);
+            player.step+=dt*(player.run?12.1:7.7);
+        }
+        player.pose=lerp(player.pose,player.run?2:player.move?1:0,Math.min(1,dt*7));
+        player.headYaw=lerp(player.headYaw,player.move?Math.sin(clock*2)*.045:
+            Math.sin(clock*1.12)*.55,Math.min(1,dt*4));
+    }
+}
+class ParticleSystem {
+    constructor(random){
+        this.random=random;
+        this.particles=[];
+        this.root=new Node3D("Spark particles");
+        this.pool=[];
+    }
+    reset(){this.particles=[];this.root.children=[];this.pool=[];}
+    emit(x,y,z,count=3){
+        const rnd=()=>this.random.next();
+        for(let i=0;i<count;i++)this.particles.push({
+            x,y,z,vx:(rnd()-.5)*2.7,vy:.55+rnd()*1.8,vz:(rnd()-.5)*2.7,
+            life:.16+rnd()*.27,size:.035+rnd()*.035
+        });
+    }
+    update(dt){
+        for(const p of this.particles){
+            p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=7*dt;
+        }
+        this.particles=this.particles.filter(p=>p.life>0&&p.y>-.03);
+    }
+    syncNodes(){
+        for(let i=0;i<this.particles.length;i++){
+            if(!this.pool[i]){
+                const mesh=new MeshNode("Spark "+i,SharedGeometry.box,Materials.spark);
+                this.pool[i]=this.root.add(mesh);
+            }
+            const p=this.particles[i],node=this.pool[i];
+            node.visible=true;
+            node.position=[p.x,Math.max(.028,p.y),p.z];
+            node.size=[p.size,p.size*1.8,p.size];
+        }
+        for(let i=this.particles.length;i<this.pool.length;i++)this.pool[i].visible=false;
+    }
+}
+class RobotAI {
+    constructor(world,nav,sensor,particles,random,config){
+        Object.assign(this,{world,nav,sensor,particles,random,config});
+    }
+    spawn(config,index){
+        return {
+            x:config.route[0][0],z:config.route[0][1],dir:config.initialYaw,
+            points:config.route,target:1,wait:config.startWait,state:"patrol",
+            detect:0,anim:0,moving:false,goal:null,path:[],replan:0,
+            lastSeen:null,lost:0,scan:0,sparkTime:.2+index*.12,searchBase:0,
+            model:new PatrolRobotModel()
+        };
+    }
+    setGoal(robot,x,z,state){
+        robot.state=state;robot.goal=[x,z];
+        robot.path=this.nav.findPath(robot.x,robot.z,x,z);
+        robot.replan=.8;robot.wait=0;robot.scan=0;robot.moving=false;
+    }
+    returnToPatrol(robot){
+        const target=robot.points[robot.target];
+        this.setGoal(robot,target[0],target[1],"return");
+        robot.detect=0;
+    }
+    moveToward(robot,x,z,speed,dt){
+        const dx=x-robot.x,dz=z-robot.z,distance=Math.hypot(dx,dz);
+        if(distance<.11)return true;
+        robot.dir=Math3D.rotateTowards(robot.dir,Math.atan2(dx,dz),dt,5.5);
+        const a=Math.min(distance,speed*dt),ox=robot.x,oz=robot.z;
+        this.world.move(robot,dx/distance*a,dz/distance*a,this.config.radius);
+        robot.moving=Math.hypot(robot.x-ox,robot.z-oz)>.002;
+        return Math.hypot(x-robot.x,z-robot.z)<.14;
+    }
+    followPath(robot,dt,speed){
+        if(!robot.goal)return true;
+        robot.replan-=dt;
+        const [x,z]=robot.goal;
+        if(!robot.path.length&&Math.hypot(robot.x-x,robot.z-z)<.5)return true;
+        if(robot.replan<=0){
+            robot.path=this.nav.findPath(robot.x,robot.z,x,z);
+            robot.replan=.8;
+        }
+        if(!robot.path.length)return Math.hypot(robot.x-x,robot.z-z)<1.2;
+        const q=robot.path[0];
+        if(this.moveToward(robot,q[0],q[1],speed,dt))robot.path.shift();
+        return !robot.path.length&&Math.hypot(robot.x-x,robot.z-z)<.55;
+    }
+    update(robot,player,dt,events){
+        const cfg=this.config,{clamp,rotateTowards}=Math3D;
+        robot.moving=false;
+        const sees=this.sensor.canSee(robot,player);
+        const distance=Math.hypot(player.x-robot.x,player.z-robot.z);
+        if(robot.state!=="chase"){
+            if(sees){
+                robot.detect=clamp(robot.detect+dt*(player.run?1.65:1.05),0,1);
+                if(robot.detect>=1){
+                    robot.lastSeen=[player.x,player.z];
+                    this.setGoal(robot,player.x,player.z,"chase");
+                    robot.lost=0;
+                    events.spotted();
+                }
+            }else robot.detect=Math.max(0,robot.detect-dt*.85);
+        }
+        // Touching the robot only captures the player if no cover lies between them.
+        if(distance<cfg.captureDistance&&this.world.rayDistance(
+            robot.x,robot.z,(player.x-robot.x)/Math.max(distance,.001),
+            (player.z-robot.z)/Math.max(distance,.001),distance,1.02)>=distance-.02){
+            events.caught();return;
+        }
+        switch(robot.state){
+            case "patrol": {
+                const target=robot.points[robot.target];
+                if(robot.wait>0){
+                    robot.wait-=dt;
+                    robot.dir=rotateTowards(robot.dir,Math.atan2(target[0]-robot.x,target[1]-robot.z),dt,2.4);
+                }else if(this.moveToward(robot,target[0],target[1],cfg.patrolSpeed,dt)){
+                    robot.target=(robot.target+1)%robot.points.length;robot.wait=1;
+                }
+                break;
+            }
+            case "investigate":
+                if(this.followPath(robot,dt,cfg.investigateSpeed)){
+                    robot.state="inspect";robot.scan=cfg.investigationSeconds;
+                    robot.searchBase=robot.dir;robot.wait=0;
+                }
+                break;
+            case "inspect":
+                robot.scan-=dt;robot.dir=robot.searchBase+Math.sin(robot.scan*1.4)*1.3;
+                if(robot.scan<=0)this.returnToPatrol(robot);
+                break;
+            case "chase": {
+                if(sees){
+                    robot.lastSeen=[player.x,player.z];robot.lost=0;robot.detect=1;
+                }else robot.lost+=dt;
+                const target=robot.lastSeen||[player.x,player.z];
+                if(!robot.goal||Math.hypot(target[0]-robot.goal[0],target[1]-robot.goal[1])>.45){
+                    robot.goal=target.slice();robot.replan=Math.min(robot.replan,.12);
+                }
+                const arrived=this.followPath(robot,dt,cfg.chaseSpeed);
+                if(!sees&&(robot.lost>3.4||(arrived&&robot.lost>.65))){
+                    robot.state="search";robot.scan=cfg.searchSeconds;
+                    robot.searchBase=robot.dir;robot.detect=.45;
+                }
+                break;
+            }
+            case "search":
+                robot.scan-=dt;robot.dir=robot.searchBase+Math.sin(robot.scan*1.5)*1.8;
+                if(robot.scan<=0)this.returnToPatrol(robot);
+                break;
+            case "return":
+                if(this.followPath(robot,dt,cfg.returnSpeed)){
+                    robot.state="patrol";robot.target=(robot.target+1)%robot.points.length;
+                    robot.wait=.8;robot.path=[];
+                }
+                break;
+        }
+        if(robot.moving){
+            robot.anim+=dt*(robot.state==="chase"?11:7);
+            robot.sparkTime-=dt;
+            if(robot.sparkTime<=0){
+                const side=Math.sin(robot.anim)>0?.16:-.16;
+                this.particles.emit(robot.x+Math.cos(robot.dir)*side,.06,
+                    robot.z-Math.sin(robot.dir)*side,2);
+                robot.sparkTime=.21+this.random.next()*.27;
+            }
+        }else robot.anim=0;
+    }
+}
+class DistractionSwitch {
+    constructor(data,config,ai,particles,random){
+        Object.assign(this,{data,config,ai,particles,random});
+        this.reset();
+    }
+    reset(){this.cooldown=0;this.active=0;}
+    near(player){
+        return Math.hypot(player.x-this.data.switch[0],player.z-this.data.switch[2])<this.config.useDistance;
+    }
+    activate(player,robots){
+        if(!this.near(player))return null;
+        if(this.cooldown>0)return "设备仍在冷却";
+        this.cooldown=this.config.cooldown;this.active=this.config.deviceSeconds;
+        const [x,,z]=this.data.device;
+        let count=0;
+        for(const robot of robots){
+            if(robot.state==="chase")continue;
+            if(Math.hypot(robot.x-x,robot.z-z)<=this.config.attractionRange){
+                this.ai.setGoal(robot,x,z,"investigate");
+                robot.detect=0;count++;
+            }
+        }
+        return count?"设备启动 · "+count+" 台机器人前往调查":"设备启动 · 附近暂无可吸引的机器人";
+    }
+    update(dt){
+        this.active=Math.max(0,this.active-dt);
+        this.cooldown=Math.max(0,this.cooldown-dt);
+    }
+    emit(dt){
+        if(this.active>0&&this.random.next()<dt*9)
+            this.particles.emit(this.data.device[0],1.7,this.data.device[2],4);
+    }
+}
+class FollowCamera extends PerspectiveCamera {
+    constructor(){super();this.yaw=0;this.distance=10.6;}
+    reset(player){
+        this.x=player.x;this.z=player.z;this.yaw=0;this.distance=10.6;
+    }
+    turn(input,dt){
+        if(input.keys.q)this.yaw+=dt*.9;
+        if(input.keys.r)this.yaw-=dt*.9;
+    }
+    follow(player,dt,width,height){
+        const t=Math.min(1,dt*6);
+        this.x=Math3D.lerp(this.x,player.x,t);
+        this.z=Math3D.lerp(this.z,player.z,t);
+        const portrait=width/height<.9,d=this.distance+(portrait?1.7:0);
+        const backX=Math.sin(this.yaw),backZ=Math.cos(this.yaw);
+        this.position=[this.x+backX*d,8.4+(d-10.6)*.54,this.z+backZ*d];
+        this.target=[this.x-backX*2.3,.35,this.z-backZ*2.3];
+        this.fov=portrait?1.02:.87;
+    }
+}
+class InputController {
+    constructor(canvas,camera,actions){
+        this.canvas=canvas;this.camera=camera;this.actions=actions;
+        this.pointer=null;this.drag=null;
+        this.reset();
+        this.bind();
+    }
+    reset(){
+        this.keys=Object.create(null);this.joy={x:0,z:0};this.sprintHeld=false;
+        $("knob").style.transform="none";
+    }
+    bind(){
+        window.addEventListener("keydown",event=>{
+            const key=event.key.toLowerCase();
+            if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(key))event.preventDefault();
+            this.keys[key]=true;
+            if(event.repeat)return;
+            if(key==="e")this.actions.interact();
+            if(key==="escape")this.actions.pause();
+            if(key==="enter")this.actions.start();
+        });
+        window.addEventListener("keyup",event=>this.keys[event.key.toLowerCase()]=false);
+        window.addEventListener("blur",()=>this.reset());
+        const pad=$("pad"),sprint=$("sprint"),c=this.canvas;
+        const padMove=event=>{
+            const bounds=pad.getBoundingClientRect();
+            const x=(event.clientX-bounds.left-bounds.width/2)/45;
+            const z=(event.clientY-bounds.top-bounds.height/2)/45;
+            const L=Math.max(1,Math.hypot(x,z));
+            this.joy={x:x/L,z:z/L};
+            $("knob").style.transform="translate("+this.joy.x*40+"px,"+this.joy.z*40+"px)";
+        };
+        pad.onpointerdown=event=>{
+            this.pointer=event.pointerId;pad.setPointerCapture(this.pointer);padMove(event);
+        };
+        pad.onpointermove=event=>{if(event.pointerId===this.pointer)padMove(event);};
+        pad.onpointerup=pad.onpointercancel=event=>{
+            if(event.pointerId===this.pointer){
+                this.pointer=null;this.joy={x:0,z:0};$("knob").style.transform="none";
+            }
+        };
+        sprint.onpointerdown=event=>{
+            event.preventDefault();sprint.setPointerCapture(event.pointerId);this.sprintHeld=true;
+        };
+        sprint.onpointerup=sprint.onpointercancel=()=>this.sprintHeld=false;
+        $("use").onpointerdown=event=>{event.preventDefault();this.actions.interact();};
+        c.onpointerdown=event=>{
+            if(event.pointerType==="mouse"&&event.button!==0)return;
+            this.drag={id:event.pointerId,x:event.clientX};
+            c.setPointerCapture(event.pointerId);
+        };
+        c.onpointermove=event=>{
+            if(this.drag&&event.pointerId===this.drag.id){
+                this.camera.yaw-=(event.clientX-this.drag.x)*.006;this.drag.x=event.clientX;
+            }
+        };
+        c.onpointerup=c.onpointercancel=event=>{
+            if(this.drag&&event.pointerId===this.drag.id)this.drag=null;
+        };
+        c.addEventListener("wheel",event=>{
+            event.preventDefault();
+            this.camera.distance=Math3D.clamp(this.camera.distance+event.deltaY*.006,7.8,15.5);
+        },{passive:false});
+    }
+    motion(yaw){
+        const k=this.keys,joy=this.joy;
+        let x=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0)+joy.x;
+        let z=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0)+joy.z;
+        const L=Math.max(1,Math.hypot(x,z));x/=L;z/=L;
+        const co=Math.cos(yaw),si=Math.sin(yaw);
+        return [x*co+z*si,z*co-x*si];
+    }
+}
+class GameHUD {
+    constructor(){
+        this.noticeTime=0;
+        this.labels={};
+        for(const key of ["switch","device","exit"]){
+            const el=document.createElement("div");
+            el.className="label";$("labels").append(el);this.labels[key]=el;
+        }
+    }
+    notice(text,seconds=2.5){
+        $("notice").textContent=text;$("notice").style.opacity=1;this.noticeTime=seconds;
+    }
+    clearNotice(){this.noticeTime=0;$("notice").style.opacity=0;}
+    updateNotice(dt){
+        if(this.noticeTime>0&&(this.noticeTime-=dt)<=0)$("notice").style.opacity=0;
+    }
+    overlay(title,description,button){
+        $("overTitle").textContent=title;$("overText").innerHTML=description;
+        $("start").textContent=button;$("overlay").classList.remove("hidden");
+    }
+    hideOverlay(){$("overlay").classList.add("hidden");}
+    zone(player){
+        const z=-player.z;
+        if(z<11)return "废弃入口";
+        if(z<33)return "运输通道";
+        if(z<55)return "设备机房";
+        if(z<78)return "仓储区域";
+        if(z<99)return "封锁通道";
+        return "最后出口";
+    }
+    update(game){
+        const p=game.player,device=game.distraction,level=game.data;
+        const distance=Math.max(0,Math.round(p.z-level.exit[2]));
+        $("distance").textContent="出口 "+distance+" m";
+        $("zone").textContent=this.zone(p);
+        $("progress").style.width=Math3D.clamp((level.spawn[2]-p.z)/(level.spawn[2]-level.exit[2])*100,0,100)+"%";
+        $("stam").style.width=p.stamina+"%";
+        $("detect").style.width=p.alert*100+"%";
+        const chase=game.robots.some(r=>r.state==="chase");
+        $("state").textContent=chase?"追捕中":p.alert>.05?"警觉上升":"安全";
+        $("state").classList.toggle("danger",chase||p.alert>.05);
+        $("red").style.opacity=chase?.45:Math.min(.24,p.alert*.3);
+        $("interact").style.display=device.near(p)&&game.mode==="play"?"block":"none";
+        $("interact").innerHTML=device.cooldown>0?"设备冷却 <b>"+Math.ceil(device.cooldown)+" 秒</b>":
+            "<b>E / 操作</b>　启动故障设备";
+        $("use").classList.toggle("ready",device.near(p)&&device.cooldown<=0);
+    }
+    placeLabel(key,text,worldPos,player,camera,width,height,maxDistance){
+        const el=this.labels[key];
+        el.textContent=text;
+        const near=Math.hypot(worldPos[0]-player.x,worldPos[2]-player.z)<maxDistance;
+        const [x,y,w]=camera.project(worldPos,width,height);
+        el.style.display=near&&w>0&&x>10&&x<width-10&&y>20&&y<height-20?"block":"none";
+        el.style.left=x+"px";el.style.top=y+"px";
+    }
+}
+/** Dynamic view nodes; simulation state remains independent from rendering. */
+class GameSceneView {
+    constructor(data,level,renderer,camera,sensor,particles){
+        Object.assign(this,{data,level,renderer,camera,sensor,particles});
+        this.scene=new Node3D("GameWorld");
+        this.scene.add(level.batch);
+        this.actors=this.scene.add(new Node3D("Actors"));
+        this.vision=this.scene.add(new Node3D("Vision overlays"));
+        this.effects=this.scene.add(new Node3D("Effects"));
+        this.effects.add(particles.root);
+        this.overlayGeometry=new Geometry("Dynamic vision fan",[],true);
+        this.overlayNode=this.vision.add(new MeshNode("Current vision fan",this.overlayGeometry,Materials.dangerCone));
+        this.switchLamp=this.effects.add(new MeshNode("Switch lamp",SharedGeometry.box,
+            Material.fromColor([.7,.89,.53],{unlit:true}),{
+                position:[data.switch[0],1.37,data.switch[2]+.355],size:[.19,.06,.07]}));
+        this.deviceLamp=this.effects.add(new MeshNode("Device lamp",SharedGeometry.ellipsoid,
+            Material.fromColor([.27,.23,.18]),{
+                position:[data.device[0],1.62,data.device[2]],size:[.30,.25,.30]}));
+        this.effects.add(new MeshNode("Green exit sign",SharedGeometry.box,
+            Material.fromColor([.45,.92,.55],{unlit:true}),{
+                position:[data.exit[0],3.56,data.exit[2]-.84],size:[1.8,.13,.06]}));
+    }
+    reset(robots){
+        for(const node of [...this.actors.children])this.actors.remove(node);
+        this.girl=this.actors.add(new WhiteHairGirl());
+        for(const robot of robots)this.actors.add(robot.model);
+    }
+    render(game,dt){
+        const renderer=this.renderer,camera=this.camera,p=game.player;
+        renderer.resize();
+        camera.follow(p,dt,renderer.width,renderer.height);
+        renderer.beginFrame(camera);
+        renderer.render(this.level.batch);
+        renderer.transparentPass(()=>{
+            for(const robot of game.robots){
+                if(Math.hypot(robot.x-p.x,robot.z-p.z)>=42)continue;
+                this.overlayGeometry.update(this.sensor.buildFan(robot,p));
+                this.overlayNode.material=robot.state==="chase"?Materials.chaseCone:Materials.dangerCone;
+                renderer.render(this.overlayNode);
+            }
+        });
+        GirlAnimation.update(this.girl,p,game.clock);
+        for(const robot of game.robots){
+            robot.model.visible=Math.hypot(robot.x-p.x,robot.z-p.z)<46;
+            if(robot.model.visible)RobotAnimation.update(robot.model,robot);
+        }
+        renderer.render(this.actors);
+        const device=game.distraction;
+        this.switchLamp.material.color=device.cooldown>0?[.72,.25,.12]:[.7,.89,.53];
+        this.deviceLamp.material.color=device.active>0&&Math.sin(game.clock*19)>0?[1,.48,.13]:[.27,.23,.18];
+        this.deviceLamp.material.unlit=device.active>0;
+        this.particles.syncNodes();
+        renderer.render(this.effects);
+        const hud=game.hud,data=game.data,w=renderer.width,h=renderer.height;
+        hud.placeLabel("switch",device.cooldown>0?"设备冷却中":"控制箱 · E",
+            [data.switch[0],1.62,data.switch[2]],p,camera,w,h,15);
+        hud.placeLabel("device",device.active>0?"故障诱导中":"故障设备",
+            [data.device[0],1.96,data.device[2]],p,camera,w,h,18);
+        hud.placeLabel("exit","出口",[data.exit[0],4.42,data.exit[2]-1.2],p,camera,w,h,22);
+    }
+}
+class SilentEscapeGame {
+    constructor(canvas,data){
+        this.data=data;this.mode="intro";this.checkpoint=null;this.checkpointBand=0;
+        this.random=new SeededRandom();
+        this.renderer=new WebGLRenderer(canvas);
+        this.level=new LevelLoader(data,this.random).build();
+        this.world=new CollisionWorld(this.level.bounds,this.level.obstacles);
+        this.nav=new NavigationGrid(this.world);
+        this.sensor=new VisionSensor(this.world,CONFIG.robot);
+        this.playerController=new PlayerController(CONFIG.movement,this.world);
+        this.particles=new ParticleSystem(this.random);
+        this.robotAI=new RobotAI(this.world,this.nav,this.sensor,this.particles,this.random,CONFIG.robot);
+        this.distraction=new DistractionSwitch(data,CONFIG.switch,this.robotAI,this.particles,this.random);
+        this.camera=new FollowCamera();
+        this.hud=new GameHUD();
+        this.input=new InputController(canvas,this.camera,{
+            interact:()=>this.interact(),
+            pause:()=>this.togglePause(),
+            start:()=>{if(this.mode!=="play")this.start();}
+        });
+        this.view=new GameSceneView(data,this.level,this.renderer,this.camera,this.sensor,this.particles);
+        $("start").onclick=()=>this.start();
+        $("pause").onclick=()=>this.togglePause();
+        this.reset(false);
+        this.loop=new GameLoop(dt=>this.update(dt),dt=>this.view.render(this,dt));
+    }
+    reset(useCheckpoint){
+        const cp=useCheckpoint?this.checkpoint:null;
+        if(!cp){this.checkpoint=null;this.checkpointBand=0;}
+        this.player=this.playerController.create(cp?cp.x:this.data.spawn[0],cp?cp.z:this.data.spawn[2]);
+        this.robots=this.data.robots.map((r,i)=>this.robotAI.spawn(r,i));
+        this.particles.reset();this.distraction.reset();this.camera.reset(this.player);
+        this.input.reset();this.hud.clearNotice();this.clock=0;this.gameTime=0;
+        this.view.reset(this.robots);
+        this.hud.update(this);
+    }
+    start(){
+        if(this.mode==="paused"){
+            this.mode="play";this.hud.hideOverlay();this.input.reset();return;
+        }
+        if(this.mode==="play")return;
+        const resume=this.mode==="caught";
+        this.reset(resume);this.mode="play";this.hud.hideOverlay();
+        this.hud.notice(resume&&this.checkpoint?"从检查点继续":"观察巡逻，寻找安全通路");
+    }
+    togglePause(){
+        if(this.mode==="paused"){this.start();return;}
+        if(this.mode!=="play")return;
+        this.mode="paused";this.input.reset();
+        this.hud.overlay("暂停","沿着有掩体的两侧路线前进。<br>在控制箱旁按 E 激活故障设备。","继续");
+    }
+    interact(){
+        if(this.mode!=="play")return;
+        const message=this.distraction.activate(this.player,this.robots);
+        if(message)this.hud.notice(message,this.distraction.cooldown>0?3:1);
+    }
+    caught(){
+        this.mode="caught";
+        this.hud.overlay("逃生失败","你被执法机器人截住了。<br>观察红色视野和巡逻间隔，利用横向掩体转移。",
+            this.checkpoint?"从检查点重试":"重新尝试");
+    }
+    checkCheckpointAndExit(){
+        const p=this.player;
+        const band=p.z<-84?3:p.z<-61?2:p.z<-38?1:0;
+        if(band>this.checkpointBand&&p.alert===0&&this.robots.every(r=>Math.hypot(p.x-r.x,p.z-r.z)>5)){
+            this.checkpoint={x:p.x,z:p.z};this.checkpointBand=band;
+            this.hud.notice("检查点已记录",1.8);
+        }
+        if(p.z<this.data.exit[2]+.65&&Math.abs(p.x-this.data.exit[0])<1.75){
+            this.mode="won";
+            this.hud.overlay("成功逃离","你穿过了无人看守的出口。<br>用时 "+
+                Math.floor(this.gameTime/60)+" 分 "+Math.floor(this.gameTime%60)+" 秒。","再次挑战");
+        }
+    }
+    update(dt){
+        this.clock+=dt;
+        if(this.mode!=="play")return;
+        this.gameTime+=dt;
+        this.hud.updateNotice(dt);this.distraction.update(dt);this.camera.turn(this.input,dt);
+        this.playerController.update(this.player,this.input,this.camera,this.clock,dt);
+        this.player.alert=0;
+        const events={spotted:()=>this.hud.notice("被发现 · 尽快离开视野",2),caught:()=>this.caught()};
+        for(const robot of this.robots){
+            this.robotAI.update(robot,this.player,dt,events);
+            this.player.alert=Math.max(this.player.alert,robot.detect,robot.state==="chase"?1:0);
+            if(this.mode!=="play")break;
+        }
+        this.distraction.emit(dt);this.particles.update(dt);
+        if(this.mode==="play")this.checkCheckpointAndExit();
+        this.hud.update(this);
+    }
+}
+</script>
+
+<!-- 06-main -->
+<script>
+/**
+ * MAIN
+ * Swap LEVEL_01 for another level config to use the same micro-engine.
+ */
+try {
+    const game = new SilentEscapeGame(document.getElementById("canvas"), LEVEL_01);
+    game.loop.start();
+} catch(error) {
+    console.error(error);
+    document.getElementById("overText").textContent="游戏初始化失败：" + error.message;
+    document.getElementById("start").hidden=true;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>静默逃离 | Silent Escape</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#181f22;color:#e3e6e2;font-family:system-ui,"Microsoft YaHei",sans-serif;user-select:none}#game{width:100%;height:100dvh;position:relative;overflow:hidden}#canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}button{font:inherit;cursor:pointer;color:#e6e7e0;background:#202729bd;border:1px solid #9aa6a46b;border-radius:4px;touch-action:none}button:active{background:#64706e}#hud{position:absolute;inset:0;pointer-events:none}#top{position:absolute;left:22px;top:22px;right:22px;display:flex;align-items:flex-start;justify-content:space-between;gap:15px;text-shadow:0 2px 7px #000}#title{font-size:23px;letter-spacing:.14em;font-weight:650;margin-bottom:5px}.sub{font-size:13px;color:#c2cbc7}.progress{width:min(220px,48vw);height:5px;background:#11191acc;border:1px solid #a5b9ad55;margin:8px 0}.progress i{display:block;background:#a9b7a5;width:0%;height:100%;transition:width .2s}#state{text-align:right;font-size:16px;color:#d0dfd4}#state.danger{color:#ff8170}#detection{width:min(160px,37vw);height:7px;background:#151b1cbb;margin-top:8px;border:1px solid #0008}#detection i{display:block;height:100%;background:#dc665b;width:0%}#pause{pointer-events:auto;margin-top:10px;padding:7px 14px;font-size:13px}#hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#151b1dd1;padding:11px 17px;border:1px solid #d7e4d228;font-size:13px;color:#d3dbd4;white-space:nowrap;border-radius:5px}#notice{position:absolute;left:50%;top:20%;transform:translate(-50%,-50%);color:#e6d6b1;text-shadow:0 2px 8px #000;font-size:17px;text-align:center;max-width:84%;width:max-content;opacity:0;transition:opacity .25s}#interact{position:absolute;left:50%;bottom:25%;transform:translateX(-50%);border:1px solid #b5b88c80;background:#1a2021d9;padding:11px 16px;font-size:14px;border-radius:5px;display:none;max-width:86vw;text-align:center}#interact b{color:#e4bc70}#shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,#0b10165c 100%)}#red{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 20px #bd2a20;opacity:0}#overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,#101619e8,#10161965);z-index:10;padding:22px;text-align:center}.panel{max-width:520px;padding:35px 25px}.english{font:13px Georgia,serif;color:#c8b98f;letter-spacing:.3em}.panel h1{font-size:clamp(40px,9vw,65px);margin:10px 0 9px;letter-spacing:.18em;color:#e4e5db;font-weight:550}.panel p{font-size:15px;line-height:1.9;color:#cdd2c6;margin:15px 0 27px}.primary{font-size:16px;font-weight:600;padding:13px 40px;background:#9eaa96;color:#202821;border:1px solid #c8d2bf;box-shadow:0 7px 30px #0006}.primary:hover{background:#b9c4b0}.hidden{display:none!important}.touch{display:none;position:absolute;inset:0;pointer-events:none}#pad{position:absolute;left:6%;bottom:6%;width:124px;height:124px;border:1px solid #d9e7dc5c;border-radius:50%;background:#111b2180;pointer-events:auto;touch-action:none}#knob{position:absolute;left:40px;top:40px;width:44px;height:44px;border:1px solid #dae4db80;border-radius:50%;background:#b8ccc63b;pointer-events:none}.action{position:absolute;right:6%;bottom:7%;width:79px;height:79px;border-radius:50%;pointer-events:auto;touch-action:none;background:#192227bb;font-weight:650}#use{right:26%;bottom:5%;width:61px;height:61px;font-size:14px}#use.ready{border-color:#eac56e;background:#796332c0}.label{position:absolute;pointer-events:none;transform:translate(-50%,-100%);font-size:12px;white-space:nowrap;padding:4px 7px;color:#e1d4a8;background:#1a1f21d0;border:1px solid #bfc7b526;border-radius:3px;text-shadow:0 1px 3px #000}#labels{position:absolute;inset:0;pointer-events:none}#stamina{margin-top:7px;width:100px;background:#141b1e;border:1px solid #b2c3aa44;height:5px}#stamina i{display:block;height:100%;width:100%;background:#9cbaa1}
+@media(pointer:coarse),(max-width:700px){.touch{display:block}#hint{display:none}#top{left:14px;right:14px;top:14px}#title{font-size:18px}#state{font-size:14px}#interact{bottom:28%;font-size:13px}#notice{font-size:15px}}
+</style>
+</head>
+<body><main id="game"><canvas id="canvas" tabindex="0" aria-label="静默逃离三维潜行游戏"></canvas><div id="shade"></div><div id="red"></div><div id="hud"><div id="top"><div><div id="title">静默逃离</div><div class="sub" id="zone">废弃入口</div><div class="progress" aria-label="逃生进度"><i id="progress"></i></div><div class="sub" id="distance">出口 104 m</div><div id="stamina"><i id="stam"></i></div></div><div><div id="state">安全</div><div id="detection"><i id="detect"></i></div><button id="pause">暂停</button></div></div><div id="labels"></div><div id="notice"></div><div id="interact"></div><div id="hint">WASD / 方向键 移动　 ·　 Shift 奔跑　 ·　 E 操作　 ·　 Q / R 旋转镜头　 ·　 Esc 暂停</div><div class="touch"><div id="pad"><div id="knob"></div></div><button id="sprint" class="action">奔跑</button><button id="use" class="action">操作</button></div></div><div id="overlay"><div class="panel"><div class="english">SILENT ESCAPE</div><h1 id="overTitle">静默逃离</h1><p id="overText">穿越荒废的工业区，抵达北端出口。<br>避开红色监视区域，利用掩体与故障设备。<br>你没有武器，只有逃离。</p><button class="primary" id="start">开始逃生</button></div></div></main>
+<script>
+'use strict';
+/* 全部模型、材质、动画和视野锥均通过代码生成；无外部依赖。 */
+const $=id=>document.getElementById(id), c=$('canvas'), gl=c.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});
+if(!gl){$('overText').textContent='当前浏览器不支持 WebGL，请使用支持 WebGL 的浏览器。';$('start').hidden=true;throw new Error('WebGL not available')}
+const PI=Math.PI,TAU=PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+const sin=Math.sin,cos=Math.cos, hypot=Math.hypot;
+const angDiff=(a,b)=>Math.atan2(sin(b-a),cos(b-a)), turnTo=(a,b,dt,speed=7)=>a+clamp(angDiff(a,b),-dt*speed,dt*speed);
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a.reduce((q,v,i)=>q+v*b[i],0);
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function norm(a){const l=Math.hypot(...a)||1;return a.map(v=>v/l)}
+let seed=2432;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+const program=gl.createProgram();
+gl.attachShader(program,shader(gl.VERTEX_SHADER,`
+attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
+uniform mat4 uVP,uModel; uniform vec3 uTint; uniform float uLight;
+varying mediump vec3 vColor; varying mediump vec3 vWorld;
+void main(){vec4 world=uModel*vec4(aPosition,1.);vWorld=world.xyz; gl_Position=uVP*world;
+vec3 n=normalize(mat3(uModel)*aNormal);float lambert=max(dot(n,normalize(vec3(-.42,.87,.41))),0.);
+vColor=aColor*uTint*mix(.53+.47*lambert,1.,uLight);}
+`));
+gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
+precision mediump float; varying mediump vec3 vColor; varying mediump vec3 vWorld;
+uniform vec3 uCamera; uniform float uAlpha;
+void main(){float fog=smoothstep(15.,57.,length(vWorld-uCamera));gl_FragColor=vec4(mix(vColor,vec3(.20,.25,.25),fog*.88),uAlpha);}
+`));
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+let attrib=['aPosition','aNormal','aColor'].map(n=>gl.getAttribLocation(program,n)),U={};for(let n of ['uVP','uModel','uTint','uLight','uAlpha','uCamera'])U[n]=gl.getUniformLocation(program,n);
+for(let i of attrib)gl.enableVertexAttribArray(i);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(.20,.25,.25,1);
+const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],WHITE=[1,1,1];
+function tri(out,a,b,c,col){let n=norm(cross(sub(b,a),sub(c,a)));for(let p of [a,b,c])out.push(...p,...n,...col)}
+function quad(out,a,b,c,d,col){tri(out,a,b,c,col);tri(out,a,c,d,col)}
+function cubeData(){let a=[],p=[[-.5,0,-.5],[.5,0,-.5],[.5,1,-.5],[-.5,1,-.5],[-.5,0,.5],[.5,0,.5],[.5,1,.5],[-.5,1,.5]];for(let f of [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]])quad(a,...f.map(i=>p[i]),WHITE);return a}
+function lathe(rings,segments=8){let a=[];const pos=(r,i)=>[sin(i*TAU/segments)*r[1],r[0],cos(i*TAU/segments)*(r[2]??r[1])];for(let j=0;j<rings.length-1;j++)for(let i=0;i<segments;i++)quad(a,pos(rings[j],i),pos(rings[j],i+1),pos(rings[j+1],i+1),pos(rings[j+1],i),WHITE);return a}
+function ellipsoid(){return lathe([[0,0,0],[.12,.30,.31],[.35,.48,.5],[.64,.5,.5],[.87,.34,.35],[1,0,0]],10)}
+function matrix(x,y,z,sx=1,sy=1,sz=1,rot=0){let co=cos(rot),si=sin(rot);return [co*sx,0,-si*sx,0,0,sy,0,0,si*sz,0,co*sz,0,x,y,z,1]}
+function mul(a,b){let o=new Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)o[j*4+i]=a[i]*b[j*4]+a[i+4]*b[j*4+1]+a[i+8]*b[j*4+2]+a[i+12]*b[j*4+3];return o}
+function transform(m,p,w=1){return [m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12]*w,m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13]*w,m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]*w]}
+function mesh(arr,dynamic=false){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);return {b,n:arr.length/9}}
+function draw(m,model=I,col=WHITE,light=0,alpha=1){if(!m.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(let k=0;k<3;k++)gl.vertexAttribPointer(attrib[k],3,gl.FLOAT,false,36,k*12);gl.uniformMatrix4fv(U.uModel,false,new Float32Array(model));gl.uniform3fv(U.uTint,col);gl.uniform1f(U.uLight,light);gl.uniform1f(U.uAlpha,alpha);gl.drawArrays(gl.TRIANGLES,0,m.n)}
+const cubeD=cubeData(),cube=mesh(cubeD),ball=mesh(ellipsoid()),tube=mesh(lathe([[0,0],[0,.5],[1,.5],[1,0]],7)),taper=mesh(lathe([[0,0],[0,.41],[.18,.49],[.7,.47],[1,.33],[1,0]],7));
+const torso=mesh(lathe([[0,0],[0,.42,.31],[.27,.33,.25],[.60,.45,.31],[.90,.49,.30],[1,.28,.23],[1,0]],8));
+const coat=mesh(lathe([[0,0],[0,.53,.36],[.18,.49,.34],[.8,.35,.26],[1,.32,.24],[1,0]],8));
+const head=mesh(lathe([[0,0,0],[.06,.21,.20],[.24,.40,.35],[.52,.49,.44],[.75,.48,.45],[.92,.32,.34],[1,0,0]],12));
+const shoe=mesh(lathe([[0,0],[0,.5,.5],[.42,.5,.5],[.9,.33,.40],[1,0]],8));
+const hairCap=mesh((()=>{let o=[];let N=12,rs=[[.32,.46,.43],[.65,.51,.50],[.89,.40,.43],[1.05,0,0]];for(let j=0;j<rs.length-1;j++)for(let i=0;i<N;i++){if(j===0&&(i===0||i===N-1||i===1||i===N-2))continue;let p=(r,k)=>[sin(k*TAU/N)*r[1],r[0],cos(k*TAU/N)*r[2]-.03];quad(o,p(rs[j],i),p(rs[j],i+1),p(rs[j+1],i+1),p(rs[j+1],i),WHITE)}return o})());
+const hairLock=mesh(lathe([[0,0],[.15,.35,.22],[.58,.5,.31],[1,.33,.22],[1,0]],6));
+function place(m,x,y,z,sx,sy,sz,rot,col,light=0,alpha=1){draw(m,matrix(x,y,z,sx,sy,sz,rot),col,light,alpha)}
+function limb(m,a,b,width,depth,col,light=0){let dir=sub(b,a),Y=norm(dir),axis=Math.abs(Y[1])>.95?[0,0,1]:[0,1,0],X=norm(cross(Y,axis)),Z=norm(cross(X,Y));const mat=[...scale(X,width),0,...dir,0,...scale(Z,depth),0,...a,1];draw(m,mat,col,light)}
+function perspective(fov,aspect,n=.1,f=150){let s=1/Math.tan(fov/2);return [s/aspect,0,0,0,0,s,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]}
+function look(eye,target){let z=norm(sub(eye,target)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
+/* 地图布局：Z 轴朝负方向推进。手工关卡配置，两条侧路通过横向空隙相连。 */
+const LIMIT={left:-11,right:11,near:3,far:-108};
+const obstacles=[],world=[];
+function bake(data,mat,col){for(let i=0;i<data.length;i+=9){const p=transform(mat,data.slice(i,i+3)),n=norm(transform(mat,data.slice(i+3,i+6),0));world.push(...p,...n,data[i+6]*col[0],data[i+7]*col[1],data[i+8]*col[2])}}
+function box(x,y,z,w,h,d,col,rot=0){bake(cubeD,matrix(x,y,z,w,h,d,rot),col)}
+function cylinder(x,y,z,w,h,d,col,rot=0){bake(lathe([[0,0],[0,.5],[1,.5],[1,0]],8),matrix(x,y,z,w,h,d,rot),col)}
+const concrete=[.43,.47,.45],dark=[.29,.33,.32],rust=[.38,.29,.23],iron=[.29,.36,.36],green=[.33,.39,.34];
+function cover(x,z,w,d,h,type='block'){
+ obstacles.push({x,z,w,d,h,left:x-w/2,right:x+w/2,near:z+d/2,far:z-d/2});
+ if(type==='crate'){box(x,0,z,w,h,d,[.37,.30,.22]);box(x,h*.14,z,w+.03,.1,d+.04,rust);box(x,h*.82,z,w+.03,.12,d+.04,dark);for(let xx of [-.4,.4])box(x+w*xx,.03,z,.1,h,d+.05,rust);box(x,h,z,w,.05,d,[.45,.39,.29]);}
+ else if(type==='container'){box(x,0,z,w,h,d,green);for(let i=-w/2+.21;i<w/2;i+=.45)for(let sg of [-1,1])box(x+i,0,z+sg*(d/2+.015),.06,h,.1,dark);for(let zz=-d/2+.25;zz<d/2;zz+=.45)for(let sg of [-1,1])box(x+sg*(w/2+.015),0,z+zz,.10,h,.06,iron);box(x,h,z,w+.13,.10,d+.13,dark);box(x,.06,z,w+.13,.12,d+.13,dark);}
+ else if(type==='machine'){box(x,0,z,w,.25,d,dark);box(x,.25,z,w*.95,h-.25,d*.95,iron);box(x,h*.65,z+d*.485,w*.72,h*.25,.08,[.2,.25,.27]);for(let i=-1;i<=1;i++)box(x+i*w*.21,h*.72,z+d*.54,.08,.1,.035,i===1?[.48,.2,.15]:[.08,.1,.1]);box(x+w*.3,h,z,.16,.6,.16,rust);box(x,h+.55,z,w*.75,.14,.19,rust)}
+ else {box(x,0,z,w,h,d,concrete);box(x,h,z,w+.03,.06,d+.03,[.50,.53,.50]);box(x,.1,z,w+.05,.12,d+.05,dark);if(h>1.5)for(let i=1;i<h/.65;i++)box(x,i*.65,z,w+.01,.025,d+.01,dark);}
+}
+box(0,-.4,-52.5,24,.4,115,[.32,.36,.35]);
+for(let iz=0;iz<28;iz++)for(let ix=0;ix<6;ix++){let v=.35+rnd()*.035;box(-10+ix*4,-.035,3-iz*4,3.985,.036,3.985,[v*.94,v,v*.97]);}
+for(let i=0;i<175;i++){let x=(rnd()-.5)*21,z=2-rnd()*109;box(x,.003,z,.06+rnd()*.26,.012,.06+rnd()*.5,[.25,.29,.28],rnd()*TAU)}
+for(let i=0;i<20;i++){let z=-2-i*5.5;for(let x of [-11.8,11.8]){box(x,0,z,.75,2.9+rnd()*1.4,5.45,[.39,.42,.41]);box(x,0,z,.92,.25,5.5,dark);box(x,2.2,z,.86,.14,5.5,dark);box(x,3.1,z-.8,1.08,.3,.7,rust);if(i%2===0){box(x,0,z+1.4,1.14,4.35,.54,dark);box(x,3.65,z+1.4,.95,.12,1.3,iron)}}}
+for(let side of [-1,1]){for(let i=0;i<13;i++){let z=-5-i*8;box(side*11.25,3.2,z,.32,.32,7.94,rust);box(side*11.2,3.05,z-2.8,.45,.43,.45,dark);if(i%3===0){box(side*10.95,3.1,z,.35,.19,1.3,iron);box(side*10.7,2.96,z,.14,.16,.75,[.66,.57,.34])}}}
+for(let i=0;i<21;i++){let z=0-i*5.2;box(-2.4,.012,z,.09,.008,1.7,[.53,.52,.34]);box(2.4,.012,z,.09,.008,1.7,[.53,.52,.34])}
+// 每区的掩体分散在左、中、右三列；机器人横穿的巡逻带保持畅通。
+const layout=[
+[-6,-4,3.3,2.7,2.2,'crate'],[5.4,-6,3.5,2.7,2.5,'container'],[0,-9,3.0,2.4,1.15,'block'],[-8,-10,1.9,1.8,1.1,'block'],[8,-10,2,1.8,1.1,'block'],
+[-6.5,-19,3.2,3.0,2.6,'container'],[5.7,-20,2.7,3,2.1,'machine'],[0,-23,3.5,2.8,1.35,'crate'],[-8.2,-25,2,2,1.1,'block'],[8.2,-25,2,2,1.1,'block'],
+[-5.9,-29,3.4,2.8,2.2,'machine'],[6,-30,3.4,3.2,2.6,'container'],[0,-32,2.6,1.6,1.15,'block'],
+[-5.5,-40,3.6,3.3,2.5,'container'],[5.7,-41,3.4,3.2,2.4,'machine'],[0,-44,3.4,2.5,1.15,'block'],[-8.5,-47,1.6,2.1,1.4,'crate'],[5.0,-47,3.3,2.5,2.3,'container'],
+[-5.6,-51,3.3,2.3,2.3,'machine'],[0,-53,3,2.9,1.25,'block'],[5.5,-53,2,2,1.15,'block'],
+[-6.2,-63,3.3,3.2,2.6,'container'],[6.1,-64,3.4,3.1,2.2,'machine'],[0,-67,3.5,2.6,1.2,'block'],[-8.2,-69,2.0,1.8,1.2,'block'],[8.2,-69,2,1.8,1.2,'block'],
+[-5.6,-73,3.4,2.8,2.5,'container'],[5.8,-74,3.5,3.1,2.2,'machine'],[0,-76,3,2,1.25,'crate'],
+[-6,-85,3.5,3,2.6,'container'],[6,-85,3.5,3,2.3,'machine'],[0,-88,3.5,2.6,1.15,'block'],[-8.2,-90,2,1.6,1.15,'block'],[8.2,-90,2,1.6,1.15,'block'],
+[-6.5,-98,3.2,2.8,2.4,'container'],[6.5,-98,3.2,2.8,2.4,'container'],[0,-102,3.6,2.3,1.15,'block']
+];layout.forEach(a=>cover(...a));
+const SWITCH={x:-8.1,z:-43.1},DEVICE={x:8.4,z:-52.2},EXIT={x:0,z:-106.0};
+box(SWITCH.x,0,SWITCH.z,.55,1.08,.58,dark);box(SWITCH.x,1.08,SWITCH.z,.73,.38,.68,iron);box(SWITCH.x,1.21,SWITCH.z+.35,.18,.15,.05,[.64,.34,.13]);
+box(DEVICE.x,0,DEVICE.z,1.15,.31,.94,dark);box(DEVICE.x,.31,DEVICE.z,.88,1.05,.73,iron);box(DEVICE.x,1.36,DEVICE.z,.35,.28,.35,rust);box(DEVICE.x,1.57,DEVICE.z,.2,.14,.2,dark);
+// 末端出口和指向性的地面灯光。
+for(let x of [-5.7,5.7])box(x,0,-108,10.2,4.2,.8,concrete);
+for(let x of [-2,2])box(x,0,-107.4,.48,4,.9,dark);
+box(0,3.75,-107.4,4.4,.55,.9,dark);
+box(0,.015,-106.15,3.2,.025,2.1,[.41,.55,.43]);
+box(0,3.55,-106.89,1.8,.14,.06,[.43,.70,.49]);
+const staticMesh=mesh(world);world.length=0;
+/* 碰撞、遮挡与寻路。 */
+function free(x,z,r=.27){if(x<LIMIT.left+r||x>LIMIT.right-r||z<LIMIT.far+r||z>LIMIT.near-r)return false;return !obstacles.some(b=>x>b.left-r&&x<b.right+r&&z>b.far-r&&z<b.near+r)}
+function move(o,dx,dz,r=.27){let steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));for(let i=0;i<steps;i++){if(free(o.x+dx/steps,o.z,r))o.x+=dx/steps;if(free(o.x,o.z+dz/steps,r))o.z+=dz/steps;}}
+function rayBox(x,z,dx,dz,b){let low=0,hi=1e6;for(let [p,d,min,max] of [[x,dx,b.left,b.right],[z,dz,b.far,b.near]]){if(Math.abs(d)<1e-8){if(p<min||p>max)return Infinity}else{let a=(min-p)/d,c=(max-p)/d;if(a>c)[a,c]=[c,a];low=Math.max(low,a);hi=Math.min(hi,c);if(low>hi)return Infinity}}return hi<.0001?Infinity:low}
+function rayDistance(x,z,dx,dz,range,minHeight){let end=range;for(let b of obstacles){if(b.h+1e-4<minHeight)continue;let t=rayBox(x,z,dx,dz,b);if(t<end)end=t}if(dx>0)end=Math.min(end,(LIMIT.right-x)/dx);else if(dx<0)end=Math.min(end,(LIMIT.left-x)/dx);if(dz>0)end=Math.min(end,(LIMIT.near-z)/dz);else if(dz<0)end=Math.min(end,(LIMIT.far-z)/dz);return Math.max(0,end)}
+function lineFree(x,z,X,Z,r=.31){let dx=X-x,dz=Z-z,n=Math.ceil(hypot(dx,dz)/.25);for(let i=1;i<=n;i++)if(!free(x+dx*i/n,z+dz*i/n,r))return false;return true}
+// 网格 A*：用于机器人调查、追捕和返回原巡逻路点。
+const CELL=.8,NX=28,NZ=140,GRID=new Uint8Array(NX*NZ),gx=i=>LIMIT.left+.4+i*CELL,gz=j=>LIMIT.near-.4-j*CELL;
+for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++)GRID[j*NX+i]=free(gx(i),gz(j),.35)?1:0;
+function nearestCell(x,z){let i=clamp(Math.round((x-LIMIT.left-.4)/CELL),0,NX-1),j=clamp(Math.round((LIMIT.near-.4-z)/CELL),0,NZ-1);let best=-1,dist=Infinity;for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){let ni=i+di,nj=j+dj;if(ni<0||ni>=NX||nj<0||nj>=NZ)continue;let id=nj*NX+ni;if(GRID[id]){let d=hypot(gx(ni)-x,gz(nj)-z);if(d<dist){best=id;dist=d}}}return best}
+function pathfind(x,z,X,Z){if(lineFree(x,z,X,Z))return [[X,Z]];let start=nearestCell(x,z),goal=nearestCell(X,Z);if(start<0||goal<0)return [];let f=new Float32Array(NX*NZ),cost=new Float32Array(NX*NZ),prev=new Int32Array(NX*NZ),closed=new Uint8Array(NX*NZ);cost.fill(Infinity);prev.fill(-1);let open=[start],tx=goal%NX,tz=Math.floor(goal/NX);cost[start]=0;function heur(id){return hypot(id%NX-tx,Math.floor(id/NX)-tz)}f[start]=heur(start);let found=false;
+while(open.length){let best=0;for(let i=1;i<open.length;i++)if(f[open[i]]<f[open[best]])best=i;let id=open[best];open[best]=open[open.length-1];open.pop();if(closed[id])continue;if(id===goal){found=true;break}closed[id]=1;let ix=id%NX,iz=Math.floor(id/NX);for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){let a=ix+dx,b=iz+dz;if(a<0||a>=NX||b<0||b>=NZ)continue;let n=b*NX+a;if(!GRID[n]||closed[n])continue;if(dx&&dz&&(!GRID[iz*NX+a]||!GRID[b*NX+ix]))continue;let v=cost[id]+(dx&&dz?1.414:1);if(v<cost[n]){cost[n]=v;prev[n]=id;f[n]=v+heur(n);open.push(n)}}}
+if(!found)return [];let rev=[],id=goal;while(id!==start&&id>=0){rev.push([gx(id%NX),gz(Math.floor(id/NX))]);id=prev[id]}if(id<0)return [];rev.reverse();if(rev.length===0)rev.push([gx(goal%NX),gz(Math.floor(goal/NX))]);if(free(X,Z,.35))rev.push([X,Z]);
+let result=[],px=x,pz=z;while(rev.length){let k=0;for(let i=Math.min(rev.length-1,14);i>0;i--)if(lineFree(px,pz,rev[i][0],rev[i][1],.35)){k=i;break}let q=rev[k];result.push(q);px=q[0];pz=q[1];rev.splice(0,k+1)}return result}
+/* 角色、AI 状态机与交互。 */
+const ROUTES=[
+ {z:-14,points:[[-9,-14],[9,-14]],start:0,dir:PI/2},
+ {z:-36,points:[[9,-36],[-9,-36]],start:0,dir:-PI/2},
+ {z:-58,points:[[-9,-58],[9,-58]],start:0,dir:PI/2},
+ {z:-80,points:[[9,-80],[-9,-80]],start:0,dir:-PI/2},
+ {z:-94,points:[[-9,-94],[9,-94]],start:0,dir:PI/2}
+];
+let p,robots=[],sparks=[],clock=0,gameTime=0,mode='intro',keys=Object.create(null),joy={x:0,z:0},sprintHeld=false,camYaw=0,camDist=10.6,camX=0,camZ=0,eye=[0,10,10],vp=I,viewW=1,viewH=1,last=0,noticeTime=0,deviceOn=0,switchCooldown=0,checkpoint=null,checkpointBand=0;
+const RADIUS=7.1,FOV=80*PI/180,CHASE_FOV=110*PI/180;
+const switchLabel=document.createElement('div'),deviceLabel=document.createElement('div'),exitLabel=document.createElement('div');
+for(let el of [switchLabel,deviceLabel,exitLabel]){el.className='label';$('labels').append(el)}
+exitLabel.textContent='出口';switchLabel.textContent='控制箱';deviceLabel.textContent='故障设备';
+function showNotice(text,seconds=2.5){$('notice').textContent=text;$('notice').style.opacity=1;noticeTime=seconds}
+function overlay(title,desc,button){$('overTitle').textContent=title;$('overText').innerHTML=desc;$('start').textContent=button;$('overlay').classList.remove('hidden')}
+function makeRobots(){return ROUTES.map((r,i)=>({x:r.points[r.start][0],z:r.points[r.start][1],dir:r.dir,points:r.points,target:1,wait:i*.9+.4,turning:false,state:'patrol',detect:0,anim:0,moving:false,goal:null,path:[],replan:0,lastSeen:null,lost:0,scan:0,sparkTime:.2+i*.12,searchBase:0}))}
+function reset(useCheckpoint=false){let cp=useCheckpoint?checkpoint:null;if(!cp){checkpoint=null;checkpointBand=0}p={x:cp?cp.x:0,z:cp?cp.z:1,dir:PI,pose:0,step:0,run:false,move:false,stamina:100,alert:0,headYaw:0};robots=makeRobots();sparks=[];clock=0;gameTime=0;deviceOn=0;switchCooldown=0;camYaw=0;camX=p.x;camZ=p.z;camDist=10.6;keys=Object.create(null);joy={x:0,z:0};sprintHeld=false;noticeTime=0;$('notice').style.opacity=0;}
+function start(){if(mode==='paused'){mode='play';$('overlay').classList.add('hidden');keys=Object.create(null);return}let resume=mode==='caught';reset(resume);mode='play';$('overlay').classList.add('hidden');showNotice(resume&&checkpoint?'从检查点继续':'观察巡逻，寻找安全通路',2.5)}
+function pause(){if(mode!=='play')return;mode='paused';keys=Object.create(null);joy={x:0,z:0};sprintHeld=false;overlay('暂停','沿着有掩体的两侧路线前进。<br>在控制箱旁按 E 激活故障设备。','继续')}
+$('start').onclick=start;$('pause').onclick=pause;
+function nearSwitch(){return hypot(p.x-SWITCH.x,p.z-SWITCH.z)<1.85}
+function setGoal(r,x,z,state){r.state=state;r.goal=[x,z];r.path=pathfind(r.x,r.z,x,z);r.replan=.8;r.wait=0;r.scan=0;r.moving=false}
+function interact(){if(mode!=='play'||!nearSwitch())return;if(switchCooldown>0){showNotice('设备仍在冷却',1);return}switchCooldown=21;deviceOn=10.5;let attracted=0;for(let r of robots){if(r.state==='chase')continue;if(hypot(r.x-DEVICE.x,r.z-DEVICE.z)<=25.0){setGoal(r,DEVICE.x,DEVICE.z,'investigate');r.detect=0;attracted++}}showNotice(attracted?'设备启动 · '+attracted+' 台机器人前往调查':'设备启动 · 附近暂无可吸引的机器人',3)}
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==='e')interact();if(k==='escape'){if(mode==='play')pause();else if(mode==='paused')start()}if(k==='enter'&&mode!=='play')start()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+window.addEventListener('blur',()=>{keys=Object.create(null);joy={x:0,z:0};sprintHeld=false});
+let pointer=null;function padMove(e){let b=$('pad').getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)/45,z=(e.clientY-b.top-b.height/2)/45,L=Math.max(1,hypot(x,z));joy={x:x/L,z:z/L};$('knob').style.transform='translate('+joy.x*40+'px,'+joy.z*40+'px)'}
+$('pad').onpointerdown=e=>{pointer=e.pointerId;$('pad').setPointerCapture(pointer);padMove(e)};
+$('pad').onpointermove=e=>{if(e.pointerId===pointer)padMove(e)};
+$('pad').onpointercancel=$('pad').onpointerup=e=>{if(e.pointerId===pointer){pointer=null;joy={x:0,z:0};$('knob').style.transform='none'}};
+$('sprint').onpointerdown=e=>{e.preventDefault();$('sprint').setPointerCapture(e.pointerId);sprintHeld=true};$('sprint').onpointerup=$('sprint').onpointercancel=()=>sprintHeld=false;$('use').onpointerdown=e=>{e.preventDefault();interact()};
+let drag=null;c.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;drag={id:e.pointerId,x:e.clientX};c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag&&e.pointerId===drag.id){camYaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX}};c.onpointerup=c.onpointercancel=e=>{if(drag&&e.pointerId===drag.id)drag=null};c.addEventListener('wheel',e=>{e.preventDefault();camDist=clamp(camDist+e.deltaY*.006,7.8,15.5)},{passive:false});
+function motion(){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,z=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.z,L=Math.max(1,hypot(x,z));x/=L;z/=L;let co=cos(camYaw),si=sin(camYaw);return [x*co+z*si,z*co-x*si]}
+function moveToward(r,x,z,speed,dt){let dx=x-r.x,dz=z-r.z,L=hypot(dx,dz);if(L<.11)return true;r.dir=turnTo(r.dir,Math.atan2(dx,dz),dt,5.5);let a=Math.min(L,speed*dt),ox=r.x,oz=r.z;move(r,dx/L*a,dz/L*a,.33);r.moving=hypot(r.x-ox,r.z-oz)>.002;return hypot(x-r.x,z-r.z)<.14}
+function followPath(r,dt,speed){if(!r.goal)return true;r.replan-=dt;if(r.path.length===0&&hypot(r.x-r.goal[0],r.z-r.goal[1])<.5)return true;if(r.replan<=0){r.path=pathfind(r.x,r.z,r.goal[0],r.goal[1]);r.replan=.8}
+if(!r.path.length){return hypot(r.x-r.goal[0],r.z-r.goal[1])<1.2}
+let q=r.path[0];if(moveToward(r,q[0],q[1],speed,dt))r.path.shift();return r.path.length===0&&hypot(r.x-r.goal[0],r.z-r.goal[1])<.55}
+function visible(r){let dx=p.x-r.x,dz=p.z-r.z,L=hypot(dx,dz);let range=r.state==='chase'?9.3:RADIUS,fov=r.state==='chase'?CHASE_FOV:FOV;if(L>range)return false;if(L<.08)return true;if(Math.abs(angDiff(r.dir,Math.atan2(dx,dz)))>fov/2)return false;let cutoff=p.run?1.58:1.02;return rayDistance(r.x,r.z,dx/L,dz/L,range,cutoff)>=L-.03}
+function returnPatrol(r){let dest=r.points[r.target];setGoal(r,dest[0],dest[1],'return');r.detect=0}
+function emitSparks(x,y,z,count=3){for(let i=0;i<count;i++)sparks.push({x,y,z,vx:(rnd()-.5)*2.7,vy:.55+rnd()*1.8,vz:(rnd()-.5)*2.7,life:.16+rnd()*.27,max:.43,size:.035+rnd()*.035})}
+function updateRobot(r,dt){r.moving=false;const sees=visible(r),dist=hypot(p.x-r.x,p.z-r.z);if(r.state!=='chase'){if(sees){r.detect=clamp(r.detect+dt*(p.run?1.65:1.05),0,1);if(r.detect>=1){r.lastSeen=[p.x,p.z];setGoal(r,p.x,p.z,'chase');r.lost=0;showNotice('被发现 · 尽快离开视野',2)}}else{r.detect=Math.max(0,r.detect-dt*.85)}}
+if(dist<.82&&rayDistance(r.x,r.z,(p.x-r.x)/Math.max(dist,.001),(p.z-r.z)/Math.max(dist,.001),dist,1.02)>=dist-.02){mode='caught';overlay('逃生失败','你被执法机器人截住了。<br>观察红色视野和巡逻间隔，利用横向掩体转移。',checkpoint?'从检查点重试':'重新尝试');return}
+if(r.state==='patrol'){
+ if(r.wait>0){r.wait-=dt;let dest=r.points[r.target];r.dir=turnTo(r.dir,Math.atan2(dest[0]-r.x,dest[1]-r.z),dt,2.4)}
+ else {let q=r.points[r.target];if(moveToward(r,q[0],q[1],1.92,dt)){r.target=(r.target+1)%r.points.length;r.wait=1.0}}
+}else if(r.state==='investigate'){
+ if(followPath(r,dt,2.35)){r.state='inspect';r.scan=8;r.searchBase=r.dir;r.wait=0}
+}else if(r.state==='inspect'){
+ r.scan-=dt;r.dir=r.searchBase+sin(r.scan*1.4)*1.3;if(r.scan<=0)returnPatrol(r);
+}else if(r.state==='chase'){
+ if(sees){r.lastSeen=[p.x,p.z];r.lost=0;r.detect=1}else r.lost+=dt;
+ let target=r.lastSeen||[p.x,p.z];if(!r.goal||hypot(target[0]-r.goal[0],target[1]-r.goal[1])>.45){r.goal=target.slice();r.replan=Math.min(r.replan,.12)}
+ let at=followPath(r,dt,3.5);if(!sees&&(r.lost>3.4||(at&&r.lost>.65))){r.state='search';r.scan=3.5;r.searchBase=r.dir;r.detect=.45;}
+}else if(r.state==='search'){
+ r.scan-=dt;r.dir=r.searchBase+sin(r.scan*1.5)*1.8;if(r.scan<=0)returnPatrol(r)
+}else if(r.state==='return'){
+ if(followPath(r,dt,2.15)){r.state='patrol';r.target=(r.target+1)%r.points.length;r.wait=.8;r.path=[]}
+}
+if(r.moving){r.anim+=dt*(r.state==='chase'?11:7.0);r.sparkTime-=dt;if(r.sparkTime<=0){let local=Math.sin(r.anim)>0?.16:-.16;emitSparks(r.x+cos(r.dir)*local,.06,r.z-sin(r.dir)*local,2);r.sparkTime=.21+rnd()*.27}}else r.anim=0;
+}
+function zoneName(){let z=-p.z;if(z<11)return '废弃入口';if(z<33)return '运输通道';if(z<55)return '设备机房';if(z<78)return '仓储区域';if(z<99)return '封锁通道';return '最后出口'}
+function hud(){let distance=Math.max(0,Math.round(p.z-EXIT.z));$('distance').textContent='出口 '+distance+' m';$('zone').textContent=zoneName();$('progress').style.width=clamp((1-p.z)/107*100,0,100)+'%';$('stam').style.width=p.stamina+'%';$('detect').style.width=p.alert*100+'%';let chase=robots.some(r=>r.state==='chase');$('state').textContent=chase?'追捕中':p.alert>.05?'警觉上升':'安全';$('state').classList.toggle('danger',chase||p.alert>.05);$('red').style.opacity=chase?.45:Math.min(.24,p.alert*.3);$('interact').style.display=nearSwitch()&&mode==='play'?'block':'none';$('interact').innerHTML=switchCooldown>0?'设备冷却 <b>'+Math.ceil(switchCooldown)+' 秒</b>':'<b>E / 操作</b>　启动故障设备';$('use').classList.toggle('ready',nearSwitch()&&switchCooldown<=0)}
+function update(dt){clock+=dt;if(mode!=='play')return;gameTime+=dt;if(noticeTime>0&&(noticeTime-=dt)<=0)$('notice').style.opacity=0;
+deviceOn=Math.max(0,deviceOn-dt);switchCooldown=Math.max(0,switchCooldown-dt);if(keys.q)camYaw+=dt*.9;if(keys.r)camYaw-=dt*.9;
+let [dx,dz]=motion(),mag=hypot(dx,dz);p.move=mag>.07;p.run=p.move&&(keys.shift||sprintHeld)&&p.stamina>2;
+if(p.run)p.stamina=Math.max(0,p.stamina-dt*19);else p.stamina=Math.min(100,p.stamina+dt*18);
+if(p.move){p.dir=turnTo(p.dir,Math.atan2(dx,dz),dt,9);let speed=p.run?4.9:2.65;move(p,dx*dt*speed,dz*dt*speed,.27);p.step+=dt*(p.run?12.1:7.7)}
+p.pose=mix(p.pose,p.run?2:p.move?1:0,Math.min(1,dt*7));p.headYaw=mix(p.headYaw,p.move?sin(clock*2)*.045:sin(clock*1.12)*.55,Math.min(1,dt*4));
+p.alert=0;for(let r of robots){updateRobot(r,dt);p.alert=Math.max(p.alert,r.detect,r.state==='chase'?1:0);if(mode!=='play')break}
+if(deviceOn>0&&rnd()<dt*9)emitSparks(DEVICE.x,1.7,DEVICE.z,4);
+for(let f of sparks){f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.z+=f.vz*dt;f.vy-=7*dt}sparks=sparks.filter(f=>f.life>0&&f.y>-.03);
+if(mode==='play'){let band=p.z<-84?3:p.z<-61?2:p.z<-38?1:0;if(band>checkpointBand&&p.alert===0&&robots.every(r=>hypot(p.x-r.x,p.z-r.z)>5)){checkpoint={x:p.x,z:p.z};checkpointBand=band;showNotice('检查点已记录',1.8)}if(p.z<-105.35&&Math.abs(p.x)<1.75){mode='won';overlay('成功逃离','你穿过了无人看守的出口。<br>用时 '+Math.floor(gameTime/60)+' 分 '+Math.floor(gameTime%60)+' 秒。','再次挑战')}}
+hud();
+}
+/* 程序化角色。以局部关节坐标拼合低多边形关节与衣装。 */
+const BLACK=[.105,.12,.125],COAT=[.145,.16,.165],SKIN=[.87,.83,.76],HAIR=[.90,.91,.86],HAIRSHADE=[.70,.76,.75],BOOT=[.09,.10,.10],METAL=[.22,.26,.26],ROBOTBLACK=[.072,.083,.087],ROBOTCOAT=[.12,.13,.135],RED=[1,.09,.055];
+function local(o,x,y,z,angle=o.dir){return [o.x+x*cos(angle)+z*sin(angle),y,o.z-x*sin(angle)+z*cos(angle)]}
+function localPart(o,m,x,y,z,w,h,d,col,angle=o.dir,light=0){let q=local(o,x,y,z);place(m,q[0],q[1],q[2],w,h,d,angle,col,light)}
+function link(o,m,a,b,w,d,col){limb(m,local(o,...a),local(o,...b),w,d,col)}
+const shadowMesh=mesh((()=>{let a=[];for(let i=0;i<24;i++){let t=i*TAU/24,u=(i+1)*TAU/24;tri(a,[0,0,0],[sin(u),0,cos(u)],[sin(t),0,cos(t)],WHITE)}return a})());
+function drawGirl(){let o=p,v=p.pose,phase=p.step,run=clamp(v-1,0,1),walking=clamp(v,0,1),idle=1-walking;let sway=sin(phase)*.05*walking,bob=walking*Math.abs(sin(phase))*.035,hip=mix(.44,.77,walking)+run*.12+bob,lean=mix(.28,.21,walking)+run*.09,spine=hip+.30,neck=hip+.52,headY=neck-.035;
+const pelvis=[0,hip,-.04],shoulder=[sway,spine+.13,lean*.7],throat=[sway,neck,lean];
+place(shadowMesh,o.x,.011,o.z,.36,1,.48,o.dir,[.15,.19,.19],1,.68);
+// 腿部：蹲姿折膝，移动时逐渐展开为小步走。
+for(let s of [-1,1]){let a=phase+(s===1?PI:0),stride=sin(a)*(.22+run*.18)*walking,kneeBend=Math.max(0,cos(a))*.11*walking;let foot=[s*.105,.045,stride-idle*.10],knee=[s*.106, mix(.27,.42,walking)+run*.05, mix(.25,.075,walking)+stride*.50+kneeBend],upper=[s*.09,hip,-.04];link(o,taper,upper,knee,.125,.13,BLACK);link(o,taper,knee,foot,.093,.10,SKIN);localPart(o,shoe,foot[0],.018,foot[2]+.045,.15,.14,.27,BOOT);}
+link(o,coat,[0,hip-.23,-.035],pelvis,.44,.32,BLACK);
+link(o,torso,[0,hip-.015,-.04],[sway,spine+.16,lean*.75],.41,.34,COAT);
+// 衣领及前襟。
+localPart(o,taper,sway,spine+.09,lean*.84,.25,.13,.22,BLACK);
+localPart(o,cube,sway-.012,hip+.09,lean*.45+.16,.018,.25,.018,[.22,.24,.24]);
+link(o,tube,shoulder,throat,.115,.115,SKIN);
+for(let s of [-1,1]){let a=phase+(s===1?0:PI),swing=sin(a)*.18*walking*(1+run*.55),upper=[sway+s*.17,spine+.14,lean*.72],elbow=[sway+s*.19,hip+.14,lean*.84+.11*idle+swing*.6],hand=[sway+s*.15,hip+.01+idle*.20+run*.08,lean*.83+.19*idle+swing];link(o,taper,upper,elbow,.112,.12,COAT);link(o,taper,elbow,hand,.092,.10,BLACK);localPart(o,ball,hand[0],hand[1]-.065,hand[2],.093,.125,.091,SKIN)}
+// 头部可在蹲姿时独立左右张望。
+let h=local(o,sway,headY,lean+.02),yaw=o.dir+o.headYaw;
+function hp(m,x,y,z,w,H,d,col,rot=0,light=0){let X=h[0]+x*cos(yaw)+z*sin(yaw),Z=h[2]-x*sin(yaw)+z*cos(yaw);place(m,X,h[1]+y,Z,w,H,d,yaw+rot,col,light)}
+hp(head,0,0,0,.325,.405,.302,SKIN);hp(hairCap,0,.006,-.008,.353,.419,.334,HAIR);
+// 后发与侧发用尖端发束，保留露出的面部及细小五官。
+for(let s of [-1,1]){hp(hairLock,s*.126,-.012,-.015,.122,.375,.195,HAIRSHADE,s*.14);hp(hairLock,s*.09,-.095,-.11,.16,.42,.20,HAIR,s*.11);hp(hairLock,s*.074,.22,.105,.116,.182,.10,HAIR,s*-.08)}
+hp(hairLock,0,.065,-.103,.185,.34,.15,HAIRSHADE);hp(hairLock,-.032,.265,.126,.146,.16,.098,HAIR,.06);hp(hairLock,.078,.25,.107,.09,.17,.09,HAIRSHADE,-.14);
+let blink=Math.abs(sin(clock*.83+.9))>.997?.005:.025;
+for(let s of [-1,1]){hp(cube,s*.067,.198,.125,.047,blink,.014,[.12,.13,.145]);hp(cube,s*.067+.009,.213,.134,.009,.009,.005,[.94,.94,.92]);hp(cube,s*.067,.241,.126,.043,.009,.012,[.37,.37,.35]);}
+hp(ball,0,.150,.137,.035,.052,.045,SKIN);hp(cube,0,.10,.125,.040,.009,.012,[.48,.35,.34]);
+}
+function drawRobot(r){let t=r.anim,move=r.moving?1:0,bob=Math.abs(sin(t))*.035*move,hip=.89+bob,top=1.52+bob;
+place(shadowMesh,r.x,.013,r.z,.48,1,.48,r.dir,[.13,.17,.17],1,.75);
+for(let s of [-1,1]){let swing=sin(t+(s===1?PI:0))*.25*move,knee=[s*.18,.45,swing*.54],foot=[s*.18,.07,swing];link(r,taper,[s*.17,hip,0],knee,.24,.21,ROBOTBLACK);localPart(r,ball,knee[0],knee[1]-.11,knee[2],.23,.25,.23,METAL);link(r,taper,knee,foot,.19,.15,ROBOTCOAT);localPart(r,shoe,foot[0],.012,foot[2]+.07,.27,.16,.39,METAL)}
+link(r,coat,[0,hip-.32,-.035],[0,hip+.29,0],.69,.51,ROBOTBLACK);link(r,torso,[0,hip,0],[0,top,0],.72,.44,ROBOTCOAT);localPart(r,cube,0,hip+.19,.22,.35,.29,.06,ROBOTBLACK);
+for(let s of [-1,1]){let swing=sin(t+(s===1?0:PI))*.14*move,sh=[s*.39,top-.03,0],el=[s*.41,hip+.15,swing],ha=[s*.39,hip-.14,swing*1.2];localPart(r,cube,sh[0],top-.16,0,.27,.24,.34,ROBOTBLACK);link(r,taper,sh,el,.23,.22,ROBOTCOAT);link(r,taper,el,ha,.17,.15,ROBOTBLACK);localPart(r,cube,ha[0],ha[1]-.08,ha[2],.19,.17,.18,METAL)}
+localPart(r,tube,0,top,0,.21,.15,.21,METAL);localPart(r,head,0,top+.12,0,.49,.43,.41,ROBOTBLACK);localPart(r,cube,0,top+.29,.188,.28,.13,.04,[.115,.10,.10]);localPart(r,ball,0,top+.297,.224,.115,.115,.07,RED, r.dir,1);
+localPart(r,ball,0,top+.325,.249,.045,.048,.04,[1,.52,.36],r.dir,1);
+}
+/* 红色地面扇形：按射线与掩体相交距离构建网格，使用同一遮挡条件进行检测。 */
+const coneBuf=mesh([],true);
+function visionGeometry(r){let out=[],range=r.state==='chase'?9.3:RADIUS,arc=r.state==='chase'?CHASE_FOV:FOV,cutoff=p.run?1.58:1.02,left=r.dir-arc/2,angles=[];
+for(let i=0;i<=42;i++)angles.push(left+i*arc/42);
+for(let b of obstacles){if(b.h<cutoff||hypot(b.x-r.x,b.z-r.z)>range+Math.max(b.w,b.d))continue;for(let x of [b.left,b.right])for(let z of [b.far,b.near]){let a=angDiff(r.dir,Math.atan2(x-r.x,z-r.z));if(Math.abs(a)<arc/2)for(let delta of [-.001,0,.001])angles.push(r.dir+clamp(a+delta,-arc/2,arc/2))}}
+angles.sort((a,b)=>a-b);
+let ps=angles.map(a=>{let dx=sin(a),dz=cos(a),d=rayDistance(r.x,r.z,dx,dz,range,cutoff);return [r.x+dx*d,.027,r.z+dz*d]});
+for(let i=1;i<ps.length;i++)tri(out,[r.x,.027,r.z],ps[i],ps[i-1],WHITE);return out}
+function drawVision(r){const data=visionGeometry(r);gl.bindBuffer(gl.ARRAY_BUFFER,coneBuf.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);coneBuf.n=data.length/9;draw(coneBuf,I,[.97,.15,.12],1,r.state==='chase'?.43:.29)}
+function project(x,y,z){let X=vp[0]*x+vp[4]*y+vp[8]*z+vp[12],Y=vp[1]*x+vp[5]*y+vp[9]*z+vp[13],W=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];return [(X/W*.5+.5)*viewW,(-Y/W*.5+.5)*viewH,W]}
+function label(el,x,y,z,maxdist=17){let near=hypot(x-p.x,z-p.z)<maxdist;let [X,Y,W]=project(x,y,z);el.style.display=near&&W>0&&X>10&&X<viewW-10&&Y>20&&Y<viewH-20?'block':'none';el.style.left=X+'px';el.style.top=Y+'px'}
+function render(dt){viewW=c.clientWidth||1;viewH=c.clientHeight||1;let ratio=Math.min(devicePixelRatio||1,1.6),W=Math.max(1,Math.round(viewW*ratio)),H=Math.max(1,Math.round(viewH*ratio));if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);camX=mix(camX,p.x,Math.min(1,dt*6));camZ=mix(camZ,p.z,Math.min(1,dt*6));let portrait=viewW/viewH<.9,d=camDist+(portrait?1.7:0);let backX=sin(camYaw),backZ=cos(camYaw);eye=[camX+backX*d,8.4+(d-10.6)*.54,camZ+backZ*d];let target=[camX-backX*2.3,.35,camZ-backZ*2.3];vp=mul(perspective(portrait?1.02:.87,viewW/viewH),look(eye,target));gl.uniformMatrix4fv(U.uVP,false,new Float32Array(vp));gl.uniform3fv(U.uCamera,eye);draw(staticMesh);
+gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);for(let r of robots)if(hypot(r.x-p.x,r.z-p.z)<42)drawVision(r);gl.depthMask(true);gl.disable(gl.BLEND);
+drawGirl();for(let r of robots)if(hypot(r.x-p.x,r.z-p.z)<46)drawRobot(r);
+place(cube,SWITCH.x,1.37,SWITCH.z+.355,.19,.06,.07,0,switchCooldown>0?[.72,.25,.12]:[.7,.89,.53],1);
+place(ball,DEVICE.x,1.62,DEVICE.z,.30,.25,.30,0,deviceOn>0&&sin(clock*19)>0?[1,.48,.13]:[.27,.23,.18],deviceOn>0?1:0);
+place(cube,0,3.56,-106.84,1.8,.13,.06,0,[.45,.92,.55],1);
+for(let f of sparks)place(cube,f.x,Math.max(.028,f.y),f.z,f.size,f.size*1.8,f.size,0,[1,.57,.14],1);
+switchLabel.textContent=switchCooldown>0?'设备冷却中':'控制箱 · E';deviceLabel.textContent=deviceOn>0?'故障诱导中':'故障设备';label(switchLabel,SWITCH.x,1.62,SWITCH.z,15);label(deviceLabel,DEVICE.x,1.96,DEVICE.z,18);label(exitLabel,0,4.42,-107.2,22)
+}
+reset();mode='intro';hud();function frame(t){let dt=Math.min(.045,(t-last)/1000||.016);last=t;update(dt);render(dt);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+</script></body></html>

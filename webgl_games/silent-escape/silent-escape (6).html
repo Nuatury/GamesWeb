@@ -1,0 +1,2746 @@
+<!doctype html>
+<!--
+  静默逃离 | 微引擎版
+  Single-file source map:
+  01 ENGINE    Math3D, Geometry, Material, Node3D, MeshNode, Renderer
+  02 ASSETS    Mesh profiles, materials, prefabs, animation
+  03 LEVEL     Editable LEVEL_01 / CONFIG, LevelLoader
+  04 PHYSICS   Colliders, A* navigation, vision sensor
+  05 GAMEPLAY  Controller, robot AI, switch, camera, input, HUD, game view
+  06 MAIN      Start game
+  All source is inline, with no third-party dependency.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>静默逃离 | Silent Escape</title>
+<style>
+* {
+    box-sizing:border-box
+}
+html,body {
+    width:100%;
+    height:100%;
+    margin:0;
+    overflow:hidden;
+    background:#181f22;
+    color:#e3e6e2;
+    font-family:system-ui,"Microsoft YaHei",sans-serif;
+    user-select:none
+}
+#game {
+    width:100%;
+    height:100dvh;
+    position:relative;
+    overflow:hidden
+}
+#canvas {
+    width:100%;
+    height:100%;
+    display:block;
+    touch-action:none;
+    outline:none
+}
+button {
+    font:inherit;
+    cursor:pointer;
+    color:#e6e7e0;
+    background:#202729bd;
+    border:1px solid #9aa6a46b;
+    border-radius:4px;
+    touch-action:none
+}
+button:active {
+    background:#64706e
+}
+#hud {
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#top {
+    position:absolute;
+    left:22px;
+    top:22px;
+    right:22px;
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:15px;
+    text-shadow:0 2px 7px #000
+}
+#title {
+    font-size:23px;
+    letter-spacing:.14em;
+    font-weight:650;
+    margin-bottom:5px
+}
+.sub {
+    font-size:13px;
+    color:#c2cbc7
+}
+.progress {
+    width:min(220px,48vw);
+    height:5px;
+    background:#11191acc;
+    border:1px solid #a5b9ad55;
+    margin:8px 0
+}
+.progress i {
+    display:block;
+    background:#a9b7a5;
+    width:0%;
+    height:100%;
+    transition:width .2s
+}
+#state {
+    text-align:right;
+    font-size:16px;
+    color:#d0dfd4
+}
+#state.danger {
+    color:#ff8170
+}
+#detection {
+    width:min(160px,37vw);
+    height:7px;
+    background:#151b1cbb;
+    margin-top:8px;
+    border:1px solid #0008
+}
+#detection i {
+    display:block;
+    height:100%;
+    background:#dc665b;
+    width:0%
+}
+#pause {
+    pointer-events:auto;
+    margin-top:10px;
+    padding:7px 14px;
+    font-size:13px
+}
+#hint {
+    position:absolute;
+    bottom:16px;
+    left:50%;
+    transform:translateX(-50%);
+    background:#151b1dd1;
+    padding:11px 17px;
+    border:1px solid #d7e4d228;
+    font-size:13px;
+    color:#d3dbd4;
+    white-space:nowrap;
+    border-radius:5px
+}
+#notice {
+    position:absolute;
+    left:50%;
+    top:20%;
+    transform:translate(-50%,-50%);
+    color:#e6d6b1;
+    text-shadow:0 2px 8px #000;
+    font-size:17px;
+    text-align:center;
+    max-width:84%;
+    width:max-content;
+    opacity:0;
+    transition:opacity .25s
+}
+#interact {
+    position:absolute;
+    left:50%;
+    bottom:25%;
+    transform:translateX(-50%);
+    border:1px solid #b5b88c80;
+    background:#1a2021d9;
+    padding:11px 16px;
+    font-size:14px;
+    border-radius:5px;
+    display:none;
+    max-width:86vw;
+    text-align:center
+}
+#interact b {
+    color:#e4bc70
+}
+#shade {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(ellipse at 50% 45%,transparent 45%,#0b10165c 100%)
+}
+#red {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    box-shadow:inset 0 0 120px 20px #bd2a20;
+    opacity:0
+}
+#overlay {
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(0deg,#101619e8,#10161965);
+    z-index:10;
+    padding:22px;
+    text-align:center
+}
+.panel {
+    max-width:520px;
+    padding:35px 25px
+}
+.english {
+    font:13px Georgia,serif;
+    color:#c8b98f;
+    letter-spacing:.3em
+}
+.panel h1 {
+    font-size:clamp(40px,9vw,65px);
+    margin:10px 0 9px;
+    letter-spacing:.18em;
+    color:#e4e5db;
+    font-weight:550
+}
+.panel p {
+    font-size:15px;
+    line-height:1.9;
+    color:#cdd2c6;
+    margin:15px 0 27px
+}
+.primary {
+    font-size:16px;
+    font-weight:600;
+    padding:13px 40px;
+    background:#9eaa96;
+    color:#202821;
+    border:1px solid #c8d2bf;
+    box-shadow:0 7px 30px #0006
+}
+.primary:hover {
+    background:#b9c4b0
+}
+.hidden {
+    display:none!important
+}
+.touch {
+    display:none;
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#pad {
+    position:absolute;
+    left:6%;
+    bottom:6%;
+    width:124px;
+    height:124px;
+    border:1px solid #d9e7dc5c;
+    border-radius:50%;
+    background:#111b2180;
+    pointer-events:auto;
+    touch-action:none
+}
+#knob {
+    position:absolute;
+    left:40px;
+    top:40px;
+    width:44px;
+    height:44px;
+    border:1px solid #dae4db80;
+    border-radius:50%;
+    background:#b8ccc63b;
+    pointer-events:none
+}
+.action {
+    position:absolute;
+    right:6%;
+    bottom:7%;
+    width:79px;
+    height:79px;
+    border-radius:50%;
+    pointer-events:auto;
+    touch-action:none;
+    background:#192227bb;
+    font-weight:650
+}
+#use {
+    right:26%;
+    bottom:5%;
+    width:61px;
+    height:61px;
+    font-size:14px
+}
+#use.ready {
+    border-color:#eac56e;
+    background:#796332c0
+}
+.label {
+    position:absolute;
+    pointer-events:none;
+    transform:translate(-50%,-100%);
+    font-size:12px;
+    white-space:nowrap;
+    padding:4px 7px;
+    color:#e1d4a8;
+    background:#1a1f21d0;
+    border:1px solid #bfc7b526;
+    border-radius:3px;
+    text-shadow:0 1px 3px #000
+}
+#labels {
+    position:absolute;
+    inset:0;
+    pointer-events:none
+}
+#stamina {
+    margin-top:7px;
+    width:100px;
+    background:#141b1e;
+    border:1px solid #b2c3aa44;
+    height:5px
+}
+#stamina i {
+    display:block;
+    height:100%;
+    width:100%;
+    background:#9cbaa1
+}
+@media(pointer:coarse),(max-width:700px) {
+    .touch {
+    display:block
+}
+#hint {
+    display:none
+}
+#top {
+    left:14px;
+    right:14px;
+    top:14px
+}
+#title {
+    font-size:18px
+}
+#state {
+    font-size:14px
+}
+#interact {
+    bottom:28%;
+    font-size:13px
+}
+#notice {
+    font-size:15px
+}
+}
+#crosshair{display:none;position:absolute;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#e4e6dbb0;box-shadow:0 0 3px #000;pointer-events:none}
+</style>
+</head>
+<body>
+<main id="game">
+<canvas id="canvas" tabindex="0" aria-label="静默逃离三维潜行游戏">
+</canvas>
+<div id="shade">
+</div>
+<div id="red">
+</div>
+<div id="hud">
+<div id="top">
+<div>
+<div id="title">静默逃离</div>
+<div class="sub" id="zone">废弃入口</div>
+<div class="progress" aria-label="逃生进度">
+<i id="progress">
+</i>
+</div>
+<div class="sub" id="distance">出口 104 m</div>
+<div id="stamina">
+<i id="stam">
+</i>
+</div>
+</div>
+<div>
+<div id="state">安全</div>
+<div id="detection">
+<i id="detect">
+</i>
+</div>
+<button id="pause">暂停</button>
+</div>
+</div>
+<div id="labels">
+</div>
+<div id="notice">
+</div>
+<div id="interact">
+</div>
+<div id="crosshair" aria-hidden="true"></div>
+<div id="hint">WASD / 方向键 移动　 ·　 Shift 奔跑　 ·　 C 蹲行　 ·　 E 操作　 ·　 鼠标移动视角（点击画面锁定）　 ·　 Esc 暂停</div>
+<div class="touch">
+<div id="pad">
+<div id="knob">
+</div>
+</div>
+<button id="sprint" class="action">奔跑</button>
+<button id="use" class="action">操作</button>
+</div>
+</div>
+<div id="overlay">
+<div class="panel">
+<div class="english">SILENT ESCAPE</div>
+<h1 id="overTitle">静默逃离</h1>
+<p id="overText">穿越荒废的工业区，抵达北端出口。<br>避开红色监视区域，利用掩体与故障设备。<br>瞄准线锁定后，立即横移躲避。<br>你没有武器，只有逃离。</p>
+<button class="primary" id="start">开始逃生</button>
+</div>
+</div>
+</main>
+
+
+<!-- 01-engine -->
+<script>
+"use strict";
+/**
+ * MICRO 3D ENGINE
+ * Coordinate system: Y-up, X sideways, forward = -Z. Units in metres.
+ * Engine has no knowledge of the level, player, robot or gameplay.
+ * Geometry is reusable; Node3D owns transforms; MeshNode adds geometry/material.
+ * All actual GL calls live in WebGLRenderer. No external libraries.
+ */
+const Math3D = (() => {
+    const TAU = Math.PI * 2;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const sub = (a, b) => a.map((v, i) => v - b[i]);
+    const scale = (v, k) => v.map(n => n * k);
+    const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+    const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ];
+    const normalize = v => scale(v, 1 / (Math.hypot(...v) || 1));
+    const angleDifference = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    const rotateTowards = (a, b, dt, speed = 7) =>
+        a + clamp(angleDifference(a, b), -dt * speed, dt * speed);
+    const identity = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+
+    function transformMatrix(position, size = [1,1,1], rotationY = 0) {
+        const [x,y,z] = position, [sx,sy,sz] = size;
+        const c = Math.cos(rotationY), s = Math.sin(rotationY);
+        return [c*sx,0,-s*sx,0, 0,sy,0,0, s*sz,0,c*sz,0, x,y,z,1];
+    }
+    function multiply(a, b) {
+        const result = new Array(16);
+        for (let j=0; j<4; j++) {
+            for (let i=0; i<4; i++) {
+                result[j*4+i] = a[i]*b[j*4] + a[i+4]*b[j*4+1]
+                    + a[i+8]*b[j*4+2] + a[i+12]*b[j*4+3];
+            }
+        }
+        return result;
+    }
+    function transformPoint(m, p, w = 1) {
+        return [
+            m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12]*w,
+            m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13]*w,
+            m[2]*p[0] + m[6]*p[1] + m[10]*p[2] + m[14]*w
+        ];
+    }
+    // Align a Y-axis primitive between two local joint positions.
+    function segmentMatrix(start, end, width, depth, preferredForward = null) {
+        const direction = sub(end, start), y = normalize(direction);
+        const guide = preferredForward || (Math.abs(y[1]) > .95 ? [0,0,1] : [0,1,0]);
+        const x = normalize(cross(y, guide)), z = normalize(cross(x, y));
+        return [...scale(x,width),0, ...direction,0, ...scale(z,depth),0, ...start,1];
+    }
+    function perspective(fov, aspect, near = .1, far = 150) {
+        const s = 1 / Math.tan(fov / 2);
+        return [s/aspect,0,0,0, 0,s,0,0, 0,0,(far+near)/(near-far),-1,
+            0,0,2*far*near/(near-far),0];
+    }
+    function lookAt(eye, target) {
+        const z = normalize(sub(eye,target)), x = normalize(cross([0,1,0],z));
+        const y = cross(z,x);
+        return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+            -dot(x,eye),-dot(y,eye),-dot(z,eye),1];
+    }
+    return {TAU,clamp,lerp,sub,scale,dot,cross,normalize,angleDifference,
+        rotateTowards,identity,transformMatrix,multiply,transformPoint,segmentMatrix,
+        perspective,lookAt};
+})();
+
+class Material {
+    constructor(name, color = [1,1,1], {unlit = false, opacity = 1} = {}) {
+        this.name = name;
+        this.color = color;
+        this.unlit = unlit;
+        this.opacity = opacity;
+    }
+    static fromColor(color, options) {
+        return new Material("Custom color", color, options);
+    }
+}
+const WHITE_MATERIAL = new Material("White");
+
+class Geometry {
+    constructor(name, vertices = [], dynamic = false) {
+        this.name = name;
+        this.vertices = new Float32Array(vertices);
+        this.dynamic = dynamic;
+        this.revision = 0;
+    }
+    update(vertices) {
+        this.vertices = new Float32Array(vertices);
+        this.revision++;
+    }
+    get vertexCount() { return this.vertices.length / 9; }
+    smoothNormals(crease=.35) {
+        const v=this.vertices,groups=new Map();
+        for(let i=0;i<v.length;i+=9){
+            const key=[v[i],v[i+1],v[i+2]].map(x=>Math.round(x*100000)).join(",");
+            if(!groups.has(key))groups.set(key,[]);
+            groups.get(key).push(i);
+        }
+        for(const indices of groups.values()){
+            const normals=indices.map(i=>Array.from(v.subarray(i+3,i+6)));
+            indices.forEach((i,k)=>{
+                const sum=[0,0,0];
+                for(const n of normals)if(Math3D.dot(n,normals[k])>=crease)
+                    n.forEach((x,j)=>sum[j]+=x);
+                v.set(Math3D.normalize(sum),i+3);
+            });
+        }
+        this.revision++;return this;
+    }
+}
+
+/** Geometry Builder: the ONLY place that writes interleaved position/normal/color. */
+class GeometryBuilder {
+    constructor() { this.vertices = []; }
+    triangle(a, b, c, color = [1,1,1]) {
+        const normal = Math3D.normalize(Math3D.cross(Math3D.sub(b,a),Math3D.sub(c,a)));
+        for (const point of [a,b,c]) this.vertices.push(...point,...normal,...color);
+        return this;
+    }
+    quad(a,b,c,d,color) {
+        return this.triangle(a,b,c,color).triangle(a,c,d,color);
+    }
+    append(geometry, matrix, material = WHITE_MATERIAL) {
+        const v = geometry.vertices;
+        for (let i=0; i<v.length; i+=9) {
+            const p = Math3D.transformPoint(matrix, v.subarray(i,i+3));
+            const n = Math3D.normalize(Math3D.transformPoint(matrix,v.subarray(i+3,i+6),0));
+            const color = material.color;
+            this.vertices.push(...p,...n,v[i+6]*color[0],v[i+7]*color[1],v[i+8]*color[2]);
+        }
+        return this;
+    }
+    build(name, dynamic = false) { return new Geometry(name, this.vertices, dynamic); }
+}
+
+const Primitive = {
+    box() {
+        const builder = new GeometryBuilder();
+        const p = [
+            [-.5,0,-.5],[.5,0,-.5],[.5,1,-.5],[-.5,1,-.5],
+            [-.5,0,.5],[.5,0,.5],[.5,1,.5],[-.5,1,.5]
+        ];
+        const faces = [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]];
+        for (const face of faces) builder.quad(...face.map(i=>p[i]));
+        return builder.build("Box");
+    },
+    /** Cross sections: [height, radiusX, radiusZ]. */
+    lathe(name, rings, sides = 8, skipFace = () => false, offsetZ = 0) {
+        const builder = new GeometryBuilder();
+        const point = ([y,rx,rz=rx],i) => [
+            Math.sin(i*Math3D.TAU/sides)*rx, y,
+            Math.cos(i*Math3D.TAU/sides)*rz+offsetZ
+        ];
+        for (let j=0; j<rings.length-1; j++) {
+            for (let i=0; i<sides; i++) {
+                if (skipFace(j,i)) continue;
+                builder.quad(point(rings[j],i),point(rings[j],i+1),
+                    point(rings[j+1],i+1),point(rings[j+1],i));
+            }
+        }
+        return builder.build(name);
+    },
+    disc(sides = 24) {
+        const builder = new GeometryBuilder();
+        for (let i=0; i<sides; i++) {
+            const a = i*Math3D.TAU/sides, b = (i+1)*Math3D.TAU/sides;
+            builder.triangle([0,0,0],[Math.sin(b),0,Math.cos(b)],[Math.sin(a),0,Math.cos(a)]);
+        }
+        return builder.build("Disc");
+    }
+};
+
+class Node3D {
+    constructor(name, {position=[0,0,0], size=[1,1,1], rotationY=0} = {}) {
+        this.name = name;
+        this.position = position;
+        this.size = size;
+        this.rotationY = rotationY;
+        this.children = [];
+        this.parent = null;
+        this.visible = true;
+        this.matrixOverride = null;
+    }
+    add(child) {
+        if (child.parent) child.parent.remove(child);
+        child.parent = this;
+        this.children.push(child);
+        return child;
+    }
+    remove(child) {
+        const index = this.children.indexOf(child);
+        if (index !== -1) {
+            this.children.splice(index,1);
+            child.parent = null;
+        }
+    }
+    get localMatrix() {
+        return this.matrixOverride ||
+            Math3D.transformMatrix(this.position,this.size,this.rotationY);
+    }
+    traverse(visitor, parentMatrix = Math3D.identity()) {
+        if (!this.visible) return;
+        const worldMatrix = Math3D.multiply(parentMatrix, this.localMatrix);
+        visitor(this,worldMatrix);
+        for (const child of this.children) child.traverse(visitor,worldMatrix);
+    }
+}
+class MeshNode extends Node3D {
+    constructor(name, geometry, material, transform = {}) {
+        super(name,transform);
+        this.geometry = geometry;
+        this.material = material;
+    }
+    static createBox({name, position, size, rotationY=0, material}) {
+        return new MeshNode(name,SharedGeometry.box,material,{position,size,rotationY});
+    }
+}
+
+/** Bakes static child meshes into a single draw call; scene tree stays editable. */
+class StaticBatch {
+    static fromTree(root) {
+        const builder = new GeometryBuilder();
+        root.traverse((node,matrix) => {
+            if (node instanceof MeshNode) builder.append(node.geometry,matrix,node.material);
+        });
+        return new MeshNode(root.name+" [BATCH]",builder.build(root.name),WHITE_MATERIAL);
+    }
+}
+
+class PerspectiveCamera {
+    constructor({position=[0,10,10],target=[0,0,0],fov=.87}={}) {
+        this.position=position;
+        this.target=target;
+        this.fov=fov;
+        this.aspect=1;
+        this.viewProjection=Math3D.identity();
+    }
+    update(width,height) {
+        this.aspect=width/height;
+        this.viewProjection=Math3D.multiply(
+            Math3D.perspective(this.fov,this.aspect),
+            Math3D.lookAt(this.position,this.target)
+        );
+    }
+    project([x,y,z],width,height) {
+        const m=this.viewProjection;
+        const X=m[0]*x+m[4]*y+m[8]*z+m[12];
+        const Y=m[1]*x+m[5]*y+m[9]*z+m[13];
+        const W=m[3]*x+m[7]*y+m[11]*z+m[15];
+        return [(X/W*.5+.5)*width,(-Y/W*.5+.5)*height,W];
+    }
+}
+
+class WebGLRenderer {
+    constructor(canvas) {
+        this.canvas=canvas;
+        this.gl=canvas.getContext("webgl",{alpha:false,antialias:false,powerPreference:"high-performance"});
+        if (!this.gl) throw new Error("WebGL not available");
+        this.buffers=new WeakMap();
+        this.initialize();
+    }
+    compile(kind,source) {
+        const gl=this.gl, shader=gl.createShader(kind);
+        gl.shaderSource(shader,source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        return shader;
+    }
+    initialize() {
+        const gl=this.gl, program=gl.createProgram();
+        gl.attachShader(program,this.compile(gl.VERTEX_SHADER,`
+            attribute vec3 aPosition;
+            attribute vec3 aNormal;
+            attribute vec3 aColor;
+            uniform mat4 uVP,uModel;
+            uniform vec3 uTint;
+            uniform float uLight;
+            uniform vec4 uRobotLight[5];
+            varying mediump vec3 vColor;
+            varying mediump vec3 vWorld;
+            void main() {
+                vec4 world=uModel*vec4(aPosition,1.);
+                vWorld=world.xyz;
+                gl_Position=uVP*world;
+                mat3 basis=mat3(uModel);
+                vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+                vec3 n=normalize(basis*(aNormal/max(scale2,vec3(.000001))));
+                float lambert=max(dot(n,normalize(vec3(-.42,.87,.41))),0.);
+                vec3 lighting=vec3(.37,.41,.44)+vec3(.53,.51,.46)*lambert;
+                // Cheap pools of warm lamp light along the factory walls.
+                float lampZ=mod(world.z+5.+12.,24.)-12.;
+                float lampDist=length(vec3(abs(world.x)-10.7,world.y-2.96,lampZ));
+                lighting+=vec3(.48,.30,.13)*max(0.,1.-lampDist/5.);
+                for(int i=0;i<5;i++){
+                    vec3 d=world.xyz-uRobotLight[i].xyz;
+                    float glow=max(0.,1.-length(d)/5.)*uRobotLight[i].w;
+                    lighting+=vec3(.65,.045,.025)*glow;
+                }
+                vColor=aColor*uTint*mix(lighting,vec3(1.),uLight);
+            }
+        `));
+        gl.attachShader(program,this.compile(gl.FRAGMENT_SHADER,`
+            precision mediump float;
+            varying mediump vec3 vColor;
+            varying mediump vec3 vWorld;
+            uniform vec3 uCamera;
+            uniform float uAlpha;
+            void main() {
+                float fog=smoothstep(12.,43.,length(vWorld-uCamera));
+                gl_FragColor=vec4(mix(vColor,vec3(.15,.18,.19),fog*.88),uAlpha);
+            }
+        `));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+        this.attrib=["aPosition","aNormal","aColor"].map(n=>gl.getAttribLocation(program,n));
+        this.uniform={};
+        for (const name of ["uVP","uModel","uTint","uLight","uAlpha","uCamera","uRobotLight[0]"])
+            this.uniform[name]=gl.getUniformLocation(program,name);
+        for (const index of this.attrib) gl.enableVertexAttribArray(index);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.clearColor(.15,.18,.19,1);
+    }
+    resize() {
+        const canvas=this.canvas;
+        this.width=canvas.clientWidth||1;
+        this.height=canvas.clientHeight||1;
+        const ratio=Math.min(window.devicePixelRatio||1,1.25);
+        const w=Math.max(1,Math.round(this.width*ratio));
+        const h=Math.max(1,Math.round(this.height*ratio));
+        if (canvas.width!==w||canvas.height!==h) {
+            canvas.width=w; canvas.height=h;
+        }
+        this.gl.viewport(0,0,w,h);
+    }
+    beginFrame(camera,robots=[]) {
+        const gl=this.gl, u=this.uniform;
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        camera.update(this.width,this.height);
+        gl.uniformMatrix4fv(u.uVP,false,new Float32Array(camera.viewProjection));
+        gl.uniform3fv(u.uCamera,camera.position);
+        const lights=new Float32Array(20);
+        robots.slice(0,5).forEach((r,i)=>lights.set([r.x+Math.sin(r.dir)*.65,3.08,r.z+Math.cos(r.dir)*.65,1],i*4));
+        gl.uniform4fv(u["uRobotLight[0]"],lights);
+    }
+    getBuffer(geometry) {
+        const gl=this.gl;
+        let entry=this.buffers.get(geometry);
+        if (!entry) {
+            entry={buffer:gl.createBuffer(),revision:-1};
+            this.buffers.set(geometry,entry);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffer);
+        if (entry.revision!==geometry.revision) {
+            gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,
+                geometry.dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+            entry.revision=geometry.revision;
+        }
+        return entry.buffer;
+    }
+    draw(geometry,matrix,material=WHITE_MATERIAL) {
+        if (!geometry.vertexCount) return;
+        const gl=this.gl, u=this.uniform;
+        this.getBuffer(geometry);
+        for (let i=0;i<3;i++) gl.vertexAttribPointer(this.attrib[i],3,gl.FLOAT,false,36,i*12);
+        gl.uniformMatrix4fv(u.uModel,false,new Float32Array(matrix));
+        gl.uniform3fv(u.uTint,material.color);
+        gl.uniform1f(u.uLight,material.unlit?1:0);
+        gl.uniform1f(u.uAlpha,material.opacity);
+        gl.drawArrays(gl.TRIANGLES,0,geometry.vertexCount);
+    }
+    render(root) {
+        root.traverse((node,matrix)=>{
+            if (node instanceof MeshNode) this.draw(node.geometry,matrix,node.material);
+        });
+    }
+    transparentPass(callback) {
+        const gl=this.gl;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        try { callback(); }
+        finally { gl.depthMask(true); gl.disable(gl.BLEND); }
+    }
+}
+
+class GameLoop {
+    constructor(update,render) {
+        this.update=update;
+        this.render=render;
+        this.last=0;
+    }
+    start() {
+        const frame = now => {
+            const dt=Math.min(.045,(now-this.last)/1000||.016);
+            this.last=now;
+            this.update(dt);
+            this.render(dt);
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    }
+}
+</script>
+
+<!-- 02-assets -->
+<script>
+/**
+ * GAME ASSETS
+ * Geometry profiles and the materials are the editable art assets.
+ * A profile row is [height, horizontalRadius, depthRadius], normalized.
+ * Changes here affect all instances of the geometry. No raw WebGL buffers.
+ */
+const SharedGeometry = {
+    box: Primitive.box(),
+    ellipsoid: Primitive.lathe("Ellipsoid", [
+        [0,0,0], [.12,.30,.31], [.35,.48,.50],
+        [.64,.50,.50], [.87,.34,.35], [1,0,0]
+    ], 10),
+    cylinder: Primitive.lathe("Cylinder", [
+        [0,0], [0,.5], [1,.5], [1,0]
+    ], 7),
+    taperedLimb: Primitive.lathe("Tapered limb", [
+        [0,0], [0,.41], [.18,.49], [.70,.47], [1,.33], [1,0]
+    ], 7),
+    torso: Primitive.lathe("Torso", [
+        [0,0], [0,.42,.31], [.27,.33,.25], [.60,.45,.31],
+        [.90,.49,.30], [1,.28,.23], [1,0]
+    ]),
+    coat: Primitive.lathe("Coat hem", [
+        [0,0], [0,.53,.36], [.18,.49,.34], [.80,.35,.26], [1,.32,.24], [1,0]
+    ]),
+    head: Primitive.lathe("Face silhouette", [
+        [0,0,0], [.06,.21,.20], [.24,.40,.35], [.52,.49,.44],
+        [.75,.48,.45], [.92,.32,.34], [1,0,0]
+    ], 12),
+    shoe: Primitive.lathe("Short boot", [
+        [0,0], [0,.5,.5], [.42,.50,.50], [.90,.33,.40], [1,0]
+    ]),
+    hairCap: Primitive.lathe("Hair cap", [
+        [.32,.46,.43], [.65,.51,.50], [.89,.40,.43], [1.05,0,0]
+    ], 12, (row,side)=>row===0 && [0,1,10,11].includes(side), -.03),
+    hairLock: Primitive.lathe("Individual hair lock", [
+        [0,0], [.15,.35,.22], [.58,.50,.31], [1,.33,.22], [1,0]
+    ], 6),
+    disc: Primitive.disc()
+};
+const makeMaterial = (name,color,options) => new Material(name,color,options);
+const Materials = {
+    concrete: makeMaterial("Concrete",[.43,.47,.45]),
+    darkConcrete: makeMaterial("Dark concrete",[.29,.33,.32]),
+    rust: makeMaterial("Rust",[.38,.29,.23]),
+    iron: makeMaterial("Iron",[.29,.36,.36]),
+    containerPaint: makeMaterial("Faded green paint",[.33,.39,.34]),
+    crateWood: makeMaterial("Crate wood",[.37,.30,.22]),
+    crateTop: makeMaterial("Crate top",[.45,.39,.29]),
+    screen: makeMaterial("Machine screen",[.2,.25,.27]),
+    statusRed: makeMaterial("Status red",[.48,.2,.15]),
+    statusOff: makeMaterial("Status off",[.08,.1,.1]),
+    concreteTop: makeMaterial("Concrete top",[.50,.53,.50]),
+    asphalt: makeMaterial("Asphalt",[.32,.36,.35]),
+    debris: makeMaterial("Debris",[.25,.29,.28]),
+    wall: makeMaterial("Factory wall",[.39,.42,.41]),
+    lamp: makeMaterial("Wall lamp",[.83,.65,.33],{unlit:true}),
+    roadMark: makeMaterial("Road mark",[.53,.52,.34]),
+    switchOrange: makeMaterial("Orange switch",[.64,.34,.13]),
+    exitFloor: makeMaterial("Exit floor",[.41,.55,.43]),
+    exitLight: makeMaterial("Exit lamp",[.43,.70,.49]),
+    black: makeMaterial("Black clothing",[.105,.12,.125]),
+    fabric: makeMaterial("Coat fabric",[.145,.16,.165]),
+    skin: makeMaterial("Skin",[.87,.83,.76]),
+    whiteHair: makeMaterial("White hair",[.90,.91,.86]),
+    hairShade: makeMaterial("Hair shade",[.70,.76,.75]),
+    boots: makeMaterial("Black boot",[.09,.10,.10]),
+    metal: makeMaterial("Exposed metal",[.22,.26,.26]),
+    robotBlack: makeMaterial("Robot black",[.072,.083,.087]),
+    robotCoat: makeMaterial("Robot coat",[.12,.13,.135]),
+    redEye: makeMaterial("Red eye",[1,.09,.055],{unlit:true}),
+    eyeGlint: makeMaterial("Eye glint",[1,.52,.36],{unlit:true}),
+    eye: makeMaterial("Girl eye",[.12,.13,.145]),
+    eyeHighlight: makeMaterial("Eye highlight",[.94,.94,.92]),
+    eyebrow: makeMaterial("Eyebrow",[.37,.37,.35]),
+    lips: makeMaterial("Lips",[.48,.35,.34]),
+    seam: makeMaterial("Garment seam",[.22,.24,.24]),
+    robotFace: makeMaterial("Robot visor",[.115,.10,.10]),
+    girlShadow: makeMaterial("Girl shadow",[.15,.19,.19],{unlit:true,opacity:.68}),
+    robotShadow: makeMaterial("Robot shadow",[.13,.17,.17],{unlit:true,opacity:.75}),
+    dangerCone: makeMaterial("Vision cone",[.97,.15,.12],{unlit:true,opacity:.29}),
+    chaseCone: makeMaterial("Chase vision cone",[.97,.15,.12],{unlit:true,opacity:.43}),
+    spark: makeMaterial("Spark",[1,.57,.14],{unlit:true})
+};
+
+/**
+ * GIRL ART ASSET — 独立于机器人及通用几何体。
+ * 头部尺寸单位为米：+Z 朝脸，+Y 朝上。
+ * 面部轮廓、头发的控制点与衣装横截面独立可调。
+ */
+const GirlMaterials = {
+    skin: makeMaterial("Warm pale skin",[.89,.845,.78]),
+    ear: makeMaterial("Ear shade",[.79,.68,.61]),
+    hair: makeMaterial("Ivory white hair",[.94,.95,.92]),
+    hairLight: makeMaterial("Silver highlights",[.98,.98,.955]),
+    hairMid: makeMaterial("Silver gray hair",[.83,.87,.87]),
+    hairDark: makeMaterial("Hair underside",[.66,.72,.74]),
+    eyeWhite: makeMaterial("Eye sclera",[.77,.78,.75]),
+    eyeIris: makeMaterial("Gray blue iris",[.22,.31,.34]),
+    eyeDark: makeMaterial("Dark pupil and lashes",[.11,.115,.13]),
+    eyeCatchlight: makeMaterial("Eye catchlight",[.94,.95,.94]),
+    brow: makeMaterial("Light ash eyebrow",[.39,.39,.36]),
+    mouth: makeMaterial("Muted rose lips",[.53,.37,.36]),
+    lipLight: makeMaterial("Lower lip",[.70,.49,.47]),
+    sleeve: makeMaterial("Charcoal black fabric",[.145,.155,.165]),
+    cuff: makeMaterial("Dark cuff",[.10,.11,.12]),
+    stocking: makeMaterial("Graphite stockings",[.205,.21,.225]),
+    boot: makeMaterial("Worn black leather",[.12,.127,.13]),
+    sole: makeMaterial("Dark sole",[.065,.07,.074]),
+    belt: makeMaterial("Dark waistband",[.13,.145,.15]),
+    buckle: makeMaterial("Brushed buckle",[.33,.36,.36])
+};
+
+const GirlGeometry = (() => {
+    // [height, width radius, front radius, back radius, center Z]
+    const FACE_PROFILE = [
+        [0.000, .000,.000,.000,.035],
+        [.025, .047,.041,.049,.031],  // pointed but rounded chin
+        [.063, .085,.077,.079,.015],  // lower jaw
+        [.112, .116,.110,.109,.004],
+        [.171, .138,.125,.132,0],    // cheek
+        [.221, .145,.128,.139,-.002],
+        [.274, .143,.126,.141,-.009],
+        [.326, .132,.113,.130,-.012],
+        [.369, .082,.077,.082,-.015],
+        [.390, .000,.000,.000,-.016]
+    ];
+    function sample(profile,y){
+        if(y<=profile[0][0])return profile[0].slice(1);
+        for(let i=1;i<profile.length;i++){
+            const a=profile[i-1],b=profile[i];
+            if(y<=b[0]){
+                const t=(y-a[0])/(b[0]-a[0]);
+                return a.slice(1).map((v,j)=>Math3D.lerp(v,b[j+1],t));
+            }
+        }
+        return profile[profile.length-1].slice(1);
+    }
+    // Actual ellipse surface used by the facial features to sit on the face.
+    function frontZ(x,y){
+        const [rx,front,,center]=sample(FACE_PROFILE,y);
+        const a=Math3D.clamp(x/Math.max(rx,.001),-.999,.999);
+        return center+front*Math.sqrt(1-a*a);
+    }
+    function face(){
+        const builder=new GeometryBuilder(),sides=24;
+        const point=(r,i)=>{
+            const a=i*Math3D.TAU/sides;
+            const c=Math.cos(a);
+            return [Math.sin(a)*r[1],r[0],c*(c>=0?r[2]:r[3])+r[4]];
+        };
+        for(let j=0;j<FACE_PROFILE.length-1;j++){
+            for(let i=0;i<sides;i++){
+                builder.quad(point(FACE_PROFILE[j],i),point(FACE_PROFILE[j],i+1),
+                    point(FACE_PROFILE[j+1],i+1),point(FACE_PROFILE[j+1],i));
+            }
+        }
+        return builder.build("Sculpted face: chin, jaw, cheeks, forehead");
+    }
+    // Small, conformal polygons: all points follow the actual face surface.
+    function facePatch(name,points,offset=.005){
+        const builder=new GeometryBuilder();
+        const shaped=points.map(([x,y])=>[x,y,frontZ(x,y)+offset]);
+        const cx=shaped.reduce((s,p)=>s+p[0],0)/shaped.length;
+        const cy=shaped.reduce((s,p)=>s+p[1],0)/shaped.length;
+        const center=[cx,cy,frontZ(cx,cy)+offset];
+        // Make sure front-facing polygons have normal +Z.
+        let area=0;
+        for(let i=0;i<shaped.length;i++){
+            const a=shaped[i],b=shaped[(i+1)%shaped.length];
+            area+=a[0]*b[1]-b[0]*a[1];
+        }
+        if(area<0)shaped.reverse();
+        for(let i=0;i<shaped.length;i++)builder.triangle(center,shaped[i],shaped[(i+1)%shaped.length]);
+        return builder.build(name);
+    }
+    // Eye geometry uses the local coordinate system of a single eyelid node.
+    // Its Y scale changes for blinking; sclera, iris and highlight close together.
+    function eye(side){
+        const cx=side*.067,cy=.218,cz=frontZ(cx,cy);
+        const transform=geo=>{
+            const vertices=geo.vertices.slice();
+            for(let i=0;i<vertices.length;i+=9){
+                vertices[i]-=cx;vertices[i+1]-=cy;vertices[i+2]-=cz;
+            }
+            return new Geometry(geo.name,vertices);
+        };
+        const pt=(x,y)=>[cx+side*x,cy+y];
+        const almond=[pt(-.036,0),pt(-.015,.014),pt(.010,.016),
+            pt(.032,.008),pt(.035,.001),pt(.014,-.011),pt(-.018,-.011)];
+        const outline=[
+            pt(-.038,.000),pt(-.018,.017),pt(.010,.019),pt(.034,.010),
+            pt(.041,.012),pt(.035,.003),pt(.010,.012),pt(-.018,.010)
+        ];
+        const oval=(x,y,rx,ry,n=10)=>Array.from({length:n},(_,i)=>
+            pt(x+Math.cos(i*Math3D.TAU/n)*rx,y+Math.sin(i*Math3D.TAU/n)*ry));
+        return {
+            position:[cx,cy,cz],
+            sclera:transform(facePatch("Almond-shaped sclera",almond,.006)),
+            iris:transform(facePatch("Iris",oval(-.004,0,.012,.011),.009)),
+            pupil:transform(facePatch("Pupil",oval(-.004,0,.0055,.009,8),.011)),
+            highlight:transform(facePatch("Eye reflection",oval(-.008,.005,.0033,.0033,6),.013)),
+            lash:transform(facePatch("Upper eyelid",outline,.013))
+        };
+    }
+    function eyebrow(side){
+        return facePatch("Angled eyebrow",[
+            [side*.032,.251],[side*.051,.263],[side*.079,.266],
+            [side*.107,.257],[side*.104,.252],[side*.076,.259],[side*.05,.256]
+        ],.006);
+    }
+    function nose(){
+        const builder=new GeometryBuilder();
+        const bridge=[0,.218,frontZ(0,.218)+.002];
+        const left=[-.015,.168,frontZ(-.015,.168)+.003];
+        const right=[.015,.168,frontZ(.015,.168)+.003];
+        const tip=[0,.163,frontZ(0,.163)+.025];
+        const base=[0,.151,frontZ(0,.151)+.006];
+        builder.triangle(bridge,left,tip);
+        builder.triangle(bridge,tip,right);
+        builder.triangle(left,base,tip);
+        builder.triangle(tip,base,right);
+        return builder.build("Small planar nose");
+    }
+    function hairCap(){
+        const sides=28,builder=new GeometryBuilder();
+        const rows=[0,1,2,3,4];
+        function point(row,i){
+            const a=i*Math3D.TAU/sides,c=Math.cos(a),s=Math.sin(a);
+            // Front hairline is high, temples and occipital hair descend.
+            const hem=.055+.232*Math.pow(Math.max(0,c),3)+.055*Math.abs(s)
+                +.008*Math.sin(i*2.7);
+            const radius=[.160,.169,.161,.104,0][row];
+            const depth=[.155,.174,.162,.112,0][row];
+            const height=[hem,Math.max(hem+.037,.288),.350,.395,.417][row];
+            return [s*radius,height,c*depth-.012];
+        }
+        for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){
+            builder.quad(point(j,i),point(j,i+1),point(j+1,i+1),point(j+1,i));
+        }
+        return builder.build("Irregular bob hair cap");
+    }
+    /**
+     * Tapered faceted lock. A row is [x,y,z,halfWidth,thickness].
+     * The four corners form a shallow diamond; swept rows form curved bangs.
+     */
+    function lock(name,rows){
+        const builder=new GeometryBuilder();
+        const point=([x,y,z,w,d],i)=>[
+            [x-w,y,z-d*.22],[x,y,z+d],[x+w,y,z-d*.22],[x,y,z-d]
+        ][i];
+        for(let j=0;j<rows.length-1;j++)for(let i=0;i<4;i++){
+            builder.quad(point(rows[j],i),point(rows[j+1],i),
+                point(rows[j+1],(i+1)%4),point(rows[j],(i+1)%4));
+        }
+        return builder.build(name);
+    }
+    const hairLocks=[
+        {name:"Parting left",shade:"hairLight",rows:[
+            [-.028,.398,.035,.027,.014],[-.060,.357,.105,.046,.020],
+            [-.078,.293,.142,.038,.016],[-.110,.241,.115,.002,.002]]},
+        {name:"Side swept fringe A",shade:"hair",rows:[
+            [.014,.399,.043,.025,.014],[.007,.352,.128,.042,.020],
+            [-.020,.285,.155,.035,.015],[-.047,.244,.137,.002,.002]]},
+        {name:"Side swept fringe B",shade:"hairLight",rows:[
+            [.044,.392,.044,.025,.014],[.060,.350,.119,.038,.020],
+            [.026,.294,.153,.028,.017],[.011,.257,.144,.002,.002]]},
+        {name:"Right curtain bang",shade:"hairMid",rows:[
+            [.084,.374,.045,.032,.018],[.115,.322,.100,.038,.020],
+            [.137,.253,.096,.028,.018],[.126,.169,.077,.003,.003]]},
+        {name:"Left temple lock",shade:"hairMid",rows:[
+            [-.119,.325,.022,.023,.021],[-.153,.252,.057,.026,.021],
+            [-.159,.145,.059,.021,.019],[-.130,.060,.050,.002,.002]]},
+        {name:"Right temple lock",shade:"hair",rows:[
+            [.126,.326,.004,.024,.023],[.160,.239,.036,.025,.023],
+            [.151,.130,.043,.024,.015],[.133,.044,.025,.001,.002]]},
+        {name:"Left side bob",shade:"hair",rows:[
+            [-.113,.338,-.044,.026,.029],[-.163,.249,-.031,.032,.038],
+            [-.166,.116,-.029,.030,.029],[-.142,.025,-.045,.002,.002]]},
+        {name:"Right side bob",shade:"hairLight",rows:[
+            [.112,.335,-.048,.027,.030],[.160,.236,-.035,.031,.039],
+            [.169,.117,-.034,.023,.024],[.141,.010,-.046,.002,.002]]},
+        {name:"Left back lock",shade:"hairMid",rows:[
+            [-.078,.351,-.113,.042,.023],[-.113,.236,-.163,.042,.028],
+            [-.111,.090,-.157,.036,.020],[-.084,-.048,-.115,.002,.002]]},
+        {name:"Center back lock",shade:"hairDark",rows:[
+            [0,.366,-.125,.043,.020],[.008,.234,-.177,.052,.022],
+            [.008,.081,-.177,.048,.024],[-.006,-.060,-.122,.002,.002]]},
+        {name:"Right back lock",shade:"hair",rows:[
+            [.080,.350,-.114,.041,.022],[.112,.236,-.162,.040,.028],
+            [.119,.085,-.152,.037,.020],[.081,-.036,-.119,.002,.002]]}
+    ].map(data=>({...data,geometry:lock(data.name,data.rows)}));
+
+    // Dark fabric with a defined waist, shoulder line, lapels, and front seam.
+    function jacket(){
+        const profile=[
+            [0,.43,.40,.43,0],[.13,.42,.41,.42,0],[.36,.32,.35,.38,0],
+            [.57,.38,.40,.42,0],[.79,.48,.48,.46,0],
+            [.91,.49,.40,.40,0],[1,.31,.27,.31,0]
+        ];
+        const builder=new GeometryBuilder(),sides=12;
+        const point=(r,i)=>{
+            const a=i*Math3D.TAU/sides,c=Math.cos(a);
+            return [Math.sin(a)*r[1],r[0],c*(c>0?r[2]:r[3])+r[4]];
+        };
+        const fabric=[.155,.166,.177];
+        for(let j=0;j<profile.length-1;j++)for(let i=0;i<sides;i++){
+            const tint=(i===4||i===7)?[.132,.143,.155]:fabric;
+            builder.quad(point(profile[j],i),point(profile[j],i+1),
+                point(profile[j+1],i+1),point(profile[j+1],i),tint);
+        }
+        const front=(x,y,offset=.012)=>{
+            const [rx,rz,,cz]=sample(profile,y);
+            return [x,y,cz+rz*Math.sqrt(1-Math.pow(Math3D.clamp(x/rx,-.99,.99),2))+offset];
+        };
+        const panel=(points,color)=>{
+            const p=points.map(([x,y])=>front(x,y));
+            for(let i=1;i<p.length-1;i++)builder.triangle(p[0],p[i],p[i+1],color);
+        };
+        // Two slim lapels and the lighter central placket are actual colored mesh faces.
+        panel([[-.25,.93],[-.05,.58],[-.16,.68],[-.30,.85]],[.205,.218,.23]);
+        panel([[.25,.93],[.30,.85],[.16,.68],[.05,.58]],[.205,.218,.23]);
+        panel([[-.022,.08],[.022,.08],[.024,.68],[-.024,.68]],[.235,.243,.244]);
+        for(const y of [.20,.37,.53])
+            panel([[-.018,y],[.018,y],[.018,y+.024],[-.018,y+.024]],[.32,.34,.35]);
+        return builder.build("Waisted charcoal jacket with lapels");
+    }
+    function pleatedHem(){
+        const builder=new GeometryBuilder(),sides=20;
+        const rings=[[0,.52,.385],[.10,.49,.37],[.56,.40,.31],[1,.36,.275]];
+        function point(r,i){
+            const a=i*Math3D.TAU/sides;
+            const pleat=1-(i%2)*.13*(1-r[0]);
+            return [Math.sin(a)*r[1]*pleat,r[0],Math.cos(a)*r[2]*pleat];
+        }
+        for(let j=0;j<rings.length-1;j++)for(let i=0;i<sides;i++){
+            const c=i%2?[.088,.100,.113]:[.128,.141,.153];
+            builder.quad(point(rings[j],i),point(rings[j],i+1),
+                point(rings[j+1],i+1),point(rings[j+1],i),c);
+        }
+        return builder.build("Pleated short coat hem");
+    }
+    const eyeModels=[eye(-1),eye(1)];
+    return {
+        face:face(),hairCap:hairCap(),hairLocks,
+        eyes:eyeModels,
+        eyebrows:[eyebrow(-1),eyebrow(1)],
+        nose:nose(),
+        upperLip:facePatch("Small neutral upper lip",[
+            [-.026,.113],[-.012,.117],[0,.114],[.012,.117],[.026,.113],[0,.108]
+        ],.006),
+        lowerLip:facePatch("Soft lower lip",[
+            [-.021,.110],[0,.106],[.021,.110],[.012,.101],[-.012,.101]
+        ],.007),
+        jacket:jacket(),hem:pleatedHem(),
+        thigh:Primitive.lathe("Slender thigh",[[0,0],[0,.40],[.19,.48],[.50,.46],[.85,.34],[1,.32],[1,0]],9),
+        shin:Primitive.lathe("Slender shin",[[0,0],[0,.39],[.21,.46],[.45,.39],[.80,.27],[1,.25],[1,0]],8),
+        upperSleeve:Primitive.lathe("Slim upper sleeve",[[0,0],[0,.48],[.17,.5],[.63,.39],[1,.32],[1,0]],8),
+        foreSleeve:Primitive.lathe("Tapered forearm sleeve",[[0,0],[0,.39],[.29,.42],[.76,.3],[1,.27],[1,0]],8),
+        hand:Primitive.lathe("Small hand",[[0,0],[0,.28,.32],[.24,.47,.33],[.67,.42,.30],[.92,.30,.22],[1,0]],8),
+        boot:Primitive.lathe("Ankle boot",[[0,0],[0,.48,.50],[.22,.49,.49],[.48,.40,.38],[.83,.35,.26],[1,.35,.25],[1,0]],10),
+        sole:Primitive.lathe("Rounded sole",[[0,0],[0,.49,.50],[.84,.49,.50],[1,.44,.47],[1,0]],10)
+    };
+})();
+
+/* Prefab helper accepts readable position / size vectors and material names. */
+function addBox(parent,name,position,size,material,rotationY=0) {
+    return parent.add(MeshNode.createBox({name,position,size,material,rotationY}));
+}
+const CoverPrefabs = {
+    sealed({size:[w,h,d]}){
+        const root=new Node3D("Sealed concrete structure");
+        addBox(root,"Solid concrete volume",[0,0,0],[w,h,d],Materials.wall);
+        addBox(root,"Lower stained band",[0,.03,0],[w+.02,.22,d+.02],Materials.darkConcrete);
+        addBox(root,"Capping beam",[0,h-.16,0],[w+.025,.16,d+.025],Materials.concrete);
+        for(let x=-w/2+.4;x<w/2;x+=1.6){
+            for(const side of [-1,1])
+                addBox(root,"Wall joint",[x,.22,side*(d/2+.008)],[.045,h-.4,.035],Materials.darkConcrete);
+        }
+        return root;
+    },
+    locker({size:[w,h,d]}){
+        const root=new Node3D("Old steel locker");
+        addBox(root,"Steel cabinet",[0,0,0],[w,h,d],Materials.iron);
+        for(const side of [-1,1]){
+            addBox(root,"Door panel",[side*w*.25,.08,d/2+.014],[w*.47,h-.16,.035],Materials.containerPaint);
+            addBox(root,"Handle",[side*w*.11,h*.46,d/2+.045],[.035,.13,.04],Materials.darkConcrete);
+        }
+        return root;
+    },
+    barrel({size:[w,h,d]}){
+        const root=new Node3D("Rusty oil drum");
+        root.add(new MeshNode("Drum",SharedGeometry.cylinder,Materials.rust,{size:[w,h,d]}));
+        for(const y of [.16,h*.74])root.add(new MeshNode("Steel ring",SharedGeometry.cylinder,
+            Materials.darkConcrete,{position:[0,y,0],size:[w+.05,.075,d+.05]}));
+        return root;
+    },
+
+    crate({size:[w,h,d]}) {
+        const root=new Node3D("Crate");
+        addBox(root,"Wooden body",[0,0,0],[w,h,d],Materials.crateWood);
+        addBox(root,"Lower strap",[0,h*.14,0],[w+.03,.1,d+.04],Materials.rust);
+        addBox(root,"Upper strap",[0,h*.82,0],[w+.03,.12,d+.04],Materials.darkConcrete);
+        for (const side of [-.4,.4])
+            addBox(root,"Reinforcement",[w*side,.03,0],[.1,h,d+.05],Materials.rust);
+        addBox(root,"Lid",[0,h,0],[w,.05,d],Materials.crateTop);
+        return root;
+    },
+    container({size:[w,h,d]}) {
+        const root=new Node3D("Container");
+        addBox(root,"Painted shell",[0,0,0],[w,h,d],Materials.containerPaint);
+        for (let x=-w/2+.21;x<w/2;x+=.45)
+            for (const side of [-1,1])
+                addBox(root,"Corrugation",[x,0,side*(d/2+.015)],[.06,h,.1],Materials.darkConcrete);
+        for (let z=-d/2+.25;z<d/2;z+=.45)
+            for (const side of [-1,1])
+                addBox(root,"Side rib",[side*(w/2+.015),0,z],[.10,h,.06],Materials.iron);
+        addBox(root,"Roof",[0,h,0],[w+.13,.10,d+.13],Materials.darkConcrete);
+        addBox(root,"Base",[0,.06,0],[w+.13,.12,d+.13],Materials.darkConcrete);
+        return root;
+    },
+    machine({size:[w,h,d]}) {
+        const root=new Node3D("Industrial machine");
+        addBox(root,"Base",[0,0,0],[w,.25,d],Materials.darkConcrete);
+        addBox(root,"Housing",[0,.25,0],[w*.95,h-.25,d*.95],Materials.iron);
+        addBox(root,"Control screen",[0,h*.65,d*.485],[w*.72,h*.25,.08],Materials.screen);
+        for (let i=-1;i<=1;i++)
+            addBox(root,"Status indicator",[i*w*.21,h*.72,d*.54],[.08,.10,.035],
+                i===1?Materials.statusRed:Materials.statusOff);
+        addBox(root,"Vertical pipe",[w*.3,h,0],[.16,.6,.16],Materials.rust);
+        addBox(root,"Cross pipe",[0,h+.55,0],[w*.75,.14,.19],Materials.rust);
+        return root;
+    },
+    block({size:[w,h,d]}) {
+        const root=new Node3D("Concrete barrier");
+        addBox(root,"Barrier",[0,0,0],[w,h,d],Materials.concrete);
+        addBox(root,"Cap",[0,h,0],[w+.03,.06,d+.03],Materials.concreteTop);
+        addBox(root,"Footing",[0,.1,0],[w+.05,.12,d+.05],Materials.darkConcrete);
+        if (h>1.5)
+            for (let i=1;i<h/.65;i++)
+                addBox(root,"Joint",[0,i*.65,0],[w+.01,.025,d+.01],Materials.darkConcrete);
+        return root;
+    }
+};
+
+/** Named rig parts are persistent scene nodes, updated in local coordinates. */
+class CharacterRig extends Node3D {
+    constructor(name) {
+        super(name);
+        this.parts=new Map();
+        this.body=this.add(new Node3D("Body"));
+        this.head=this.add(new Node3D("Head"));
+        this.shadow=this.add(new Node3D("Shadow"));
+    }
+    syncTransform(actor) {
+        this.position=[actor.x,0,actor.z];
+        this.rotationY=actor.dir;
+    }
+    part(name,geometry,position,size,material,{parent=this.body,rotationY=0}={}) {
+        let node=this.parts.get(name);
+        if (!node) {
+            node=parent.add(new MeshNode(name,geometry,material));
+            this.parts.set(name,node);
+        }
+        node.position=position;
+        node.size=size;
+        node.rotationY=rotationY;
+        node.matrixOverride=null;
+        node.material=material;
+        return node;
+    }
+    segment(name,geometry,start,end,width,depth,material,preferredForward=null) {
+        const node=this.part(name,geometry,start,[1,1,1],material);
+        node.matrixOverride=Math3D.segmentMatrix(start,end,width,depth,preferredForward);
+        return node;
+    }
+}
+class WhiteHairGirl extends CharacterRig {
+    constructor() {
+        super("White-haired girl");
+        const art=GirlGeometry,m=GirlMaterials,g=SharedGeometry;
+        this.head.size=[.91,.92,.93];
+        this.facePart("Sculpted face",art.face,[0,0,0],[1,1,1],m.skin);
+        // Hair has a fitted silhouette and eleven explicitly shaped swept strands.
+        this.facePart("Bob hair cap",art.hairCap,[0,0,0],[1,1,1],m.hairMid);
+        for(const strand of art.hairLocks)
+            this.facePart(strand.name,strand.geometry,[0,0,0],[1,1,1],m[strand.shade]);
+        this.eyelids=[];
+        for(let i=0;i<2;i++){
+            const side=i===0?-1:1,tag=side<0?"Left":"Right",eye=art.eyes[i];
+            const eyelid=this.head.add(new Node3D(tag+" eyelid",{position:eye.position}));
+            this.eyelids.push(eyelid);
+            for(const [name,geometry,material] of [
+                ["sclera",eye.sclera,m.eyeWhite],["iris",eye.iris,m.eyeIris],
+                ["pupil",eye.pupil,m.eyeDark],["catchlight",eye.highlight,m.eyeCatchlight],
+                ["upper lash",eye.lash,m.eyeDark]
+            ])eyelid.add(new MeshNode(tag+" "+name,geometry,material));
+            this.facePart(tag+" eyebrow",art.eyebrows[i],[0,0,0],[1,1,1],m.brow);
+            this.facePart(tag+" ear",g.ellipsoid,[side*.139,.115,-.015],[.045,.077,.049],m.skin);
+        }
+        this.facePart("Nose",art.nose,[0,0,0],[1,1,1],m.skin);
+        this.facePart("Upper lip",art.upperLip,[0,0,0],[1,1,1],m.mouth);
+        this.facePart("Lower lip",art.lowerLip,[0,0,0],[1,1,1],m.lipLight);
+        this.part("Ground shadow",g.disc,[0,.011,0],[.36,1,.48],Materials.girlShadow,{parent:this.shadow});
+    }
+    facePart(name,geometry,position,size,material,rotationY=0) {
+        return this.part(name,geometry,position,size,material,{parent:this.head,rotationY});
+    }
+    blink(amount){
+        for(const eyelid of this.eyelids)eyelid.size=[1,amount,1];
+    }
+}
+/**
+ * Reusable low-poly body assets: no skinning or finger bones.
+ * Profile vertices below are unique modeling points; GeometryBuilder triangulates them.
+ */
+const FirstPersonGeometry = (() => {
+    function hand(side){
+        // Four octagonal cross-sections: 32 unique points. Thumb is part of the palm.
+        const rows=[
+            {y:0,outline:[[-.26,-.20],[-.32,0],[-.26,.20],[0,.25],[.26,.20],[.32,0],[.26,-.20],[0,-.25]]},
+            {y:.28,outline:[[-.36,-.22],[-.45,0],[-.36,.23],[0,.28],[.40,.23],[.56,0],[.40,-.23],[0,-.28]]},
+            {y:.58,outline:[[-.42,-.18],[-.48,0],[-.42,.21],[0,.24],[.33,.20],[.48,0],[.30,-.20],[0,-.24]]},
+            {y:.98,outline:[[-.34,-.13],[-.37,0],[-.30,.13],[-.04,.19],[.26,.14],[.32,0],[.25,-.14],[0,-.17]]}
+        ];
+        const builder=new GeometryBuilder();
+        const point=(j,i)=>{
+            const [x,z]=rows[j].outline[i%8];
+            const y=rows[j].y-(j===3&&i>=4?.08:0);
+            return [side*x,y,z];
+        };
+        // Both hands share the same silhouette; winding is flipped for the mirrored side.
+        const tri=(a,b,c)=>side===1?builder.triangle(a,c,b):builder.triangle(a,b,c);
+        for(let j=0;j<3;j++)for(let i=0;i<8;i++){
+            tri(point(j,i),point(j+1,i),point(j+1,i+1));
+            tri(point(j,i),point(j+1,i+1),point(j,i+1));
+        }
+        for(let i=1;i<7;i++){
+            tri(point(0,0),point(0,i),point(0,i+1));
+            tri(point(3,0),point(3,i+1),point(3,i));
+        }
+        return builder.build(side===1?"Right hand · 32 points":"Left hand · 32 points");
+    }
+    function skirt(){
+        // 12 alternating pleat corners, four rings = 48 unique points, no cloth simulation.
+        const rings=[[0,.52,.36],[.17,.48,.34],[.63,.39,.30],[1,.34,.28]];
+        const builder=new GeometryBuilder(),count=12;
+        const point=(r,i)=>{
+            const a=i*Math3D.TAU/count,fold=1-(i%2)*.18*(1-r[0]);
+            return [Math.sin(a)*r[1]*fold,r[0],Math.cos(a)*r[2]*fold];
+        };
+        for(let j=0;j<rings.length-1;j++)for(let i=0;i<count;i++){
+            builder.quad(point(rings[j],i),point(rings[j],i+1),
+                point(rings[j+1],i+1),point(rings[j+1],i),
+                i%2?[.085,.094,.105]:[.143,.154,.165]);
+        }
+        return builder.build("Black short pleated skirt");
+    }
+    function shoe(name,rings){
+        // Loafer/Mary-Jane silhouette, with toe at +Z and heel at -Z.
+        const builder=new GeometryBuilder(),sides=12;
+        const point=(r,i)=>{
+            const a=i*Math3D.TAU/sides;
+            return [Math.sin(a)*r[1],r[0],Math.cos(a)*r[2]+r[3]];
+        };
+        for(let j=0;j<rings.length-1;j++)for(let i=0;i<sides;i++)
+            builder.quad(point(rings[j],i),point(rings[j],i+1),
+                point(rings[j+1],i+1),point(rings[j+1],i));
+        for(let i=1;i<sides-1;i++){
+            builder.triangle(point(rings[0],0),point(rings[0],i+1),point(rings[0],i));
+            const last=rings.length-1;
+            builder.triangle(point(rings[last],0),point(rings[last],i),point(rings[last],i+1));
+        }
+        return builder.build(name);
+    }
+    return {
+        hands:[hand(-1),hand(1)],
+        skirt:skirt(),
+        // 4 x 8 profile points for the body; slightly contrasting faceted front panel.
+        jacket:Primitive.lathe("Low-poly fitted jacket",[[0,.39,.35],[.35,.32,.31],[.81,.49,.42],[1,.31,.26]],8),
+        sleeve:Primitive.lathe("Low-poly sleeve",[[0,.48,.46],[.35,.47,.43],[.74,.35,.34],[1,.28,.29]],6),
+        cuff:Primitive.lathe("Low-poly open cuff",[[0,.5],[1,.5]],6),
+        thigh:Primitive.lathe("Thigh · low-poly",[[0,.34,.34],[.19,.49,.46],[.59,.40,.39],[1,.26,.29]],8),
+        shin:Primitive.lathe("Calf · low-poly",[[0,.33,.36],[.27,.47,.43],[.58,.34,.31],[1,.22,.24]],8),
+        shoe:shoe("Rounded Mary Jane upper",[[0,.48,.49,0],[.17,.50,.50,0],[.40,.48,.49,.01],[.68,.41,.42,-.035],[.88,.34,.30,-.08],[1,.28,.22,-.095]]),
+        sole:shoe("Thin black sole",[[0,.50,.50,0],[1,.48,.48,0]]),
+        ankle:Primitive.lathe("Ankle",[[0,.30],[1,.36]],8)
+    };
+})();
+
+/** Selective smooth shading: skin and leather, not angular industrial geometry. */
+for(const geo of [GirlGeometry.face,GirlGeometry.hairCap,FirstPersonGeometry.thigh,
+    FirstPersonGeometry.shin,FirstPersonGeometry.shoe,FirstPersonGeometry.sleeve])
+    geo.smoothNormals();
+for(const lock of GirlGeometry.hairLocks)lock.geometry.smoothNormals(.5);
+
+class ThirdPersonGirl extends CharacterRig {
+    constructor(){
+        super("White-haired survivor");
+        const art=GirlGeometry,m=GirlMaterials;
+        this.part("Sculpted face",art.face,[0,0,0],[1,1,1],m.skin,{parent:this.head});
+        this.hair=this.head.add(new Node3D("Layered feminine short bob"));
+        this.part("Fitted white bob",art.hairCap,[0,0,0],[1,1,1],m.hairMid,{parent:this.hair});
+        for(const strand of art.hairLocks)
+            this.part(strand.name,strand.geometry,[0,0,0],[1,1,1],m[strand.shade],{parent:this.hair});
+        this.eyelids=[];
+        for(let i=0;i<2;i++){
+            const tag=i?"Right":"Left",eye=art.eyes[i];
+            const eyelid=this.head.add(new Node3D(tag+" eye",{position:eye.position}));
+            this.eyelids.push(eyelid);
+            for(const [name,geo,mat] of [["sclera",eye.sclera,m.eyeWhite],["iris",eye.iris,m.eyeIris],
+                ["pupil",eye.pupil,m.eyeDark],["catchlight",eye.highlight,m.eyeCatchlight],["lash",eye.lash,m.eyeDark]])
+                eyelid.add(new MeshNode(tag+" "+name,geo,mat));
+            this.part(tag+" brow",art.eyebrows[i],[0,0,0],[1,1,1],m.brow,{parent:this.head});
+        }
+        this.part("Nose",art.nose,[0,0,0],[1,1,1],m.skin,{parent:this.head});
+        this.part("Upper lip",art.upperLip,[0,0,0],[1,1,1],m.mouth,{parent:this.head});
+        this.part("Lower lip",art.lowerLip,[0,0,0],[1,1,1],m.lipLight,{parent:this.head});
+        this.skirtMesh=new Geometry("Dynamic skirt",[],true);
+        this.neckMesh=new Geometry("Continuous deforming neck",[],true);
+        this.part("Pleated skirt",this.skirtMesh,[0,0,0],[1,1,1],WHITE_MATERIAL);
+        this.part("Neck skin",this.neckMesh,[0,0,0],[1,1,1],m.skin);
+        this.shadow.visible=false;
+    }
+}
+/** 12 pleats x 5 cross-sections. Enclose both thigh sections with clearance. */
+const SkirtAnimation={
+    update(rig,pelvis,legs,phase,motion,crouch){
+        const b=new GeometryBuilder(),N=12,rings=[];
+        for(let j=0;j<5;j++){
+            const t=j/4,y=pelvis[1]-(.27-.055*crouch)*t;
+            let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+            for(const [hip,knee] of legs){
+                const a=Math3D.clamp((hip[1]-y)/(hip[1]-knee[1]),0,1);
+                const x=Math3D.lerp(hip[0],knee[0],a),z=Math3D.lerp(hip[2],knee[2],a);
+                // Include the slanted thigh cross-section, not only its center.
+                const slope=Math.hypot(knee[0]-hip[0],knee[2]-hip[2])/Math.max(.08,hip[1]-knee[1]);
+                const pad=.068*Math.sqrt(1+slope*slope)+.015;
+                minX=Math.min(minX,x-pad);maxX=Math.max(maxX,x+pad);
+                minZ=Math.min(minZ,z-pad);maxZ=Math.max(maxZ,z+pad);
+            }
+            const fit=Math.min(1,t*3.5);
+            const cx=Math3D.lerp(pelvis[0],(minX+maxX)/2,fit),cz=Math3D.lerp(pelvis[2],(minZ+maxZ)/2,fit);
+            const rx=Math3D.lerp(.151,Math.max(.16+.08*t,(maxX-minX)*.5*1.23+.014),fit);
+            const rz=Math3D.lerp(.105,Math.max(.105+.025*t,(maxZ-minZ)*.5*1.30+.015),fit);
+            rings.push(Array.from({length:N},(_,i)=>{
+                const a=i*Math3D.TAU/N;
+                // Small outward pleats keep the inside envelope clear.
+                const fold=1+(i%2===0?.10*t:0);
+                return [cx+Math.sin(a)*rx*fold,y+Math.sin(phase+.6+i*.5)*.009*t*motion,
+                    cz+Math.cos(a)*rz*fold];
+            }));
+        }
+        for(let j=0;j<4;j++)for(let i=0;i<N;i++){
+            const k=(i+1)%N;
+            b.quad(rings[j+1][i],rings[j+1][k],rings[j][k],rings[j][i],
+                i%2?[.085,.094,.105]:[.143,.154,.165]);
+        }
+        rig.skirtMesh.update(b.vertices);
+    }
+};
+/** Shared neck/head pose: rings interpolate between collar and a socket inside the head. */
+const NeckAnimation={
+    update(rig,base){
+        const b=new GeometryBuilder(),N=10,head=rig.head.localMatrix;
+        const socket=Math3D.transformPoint(head,[0,.075,-.025]);
+        const rings=[];
+        for(let j=0;j<4;j++){
+            const t=j/3,c=base.map((v,i)=>Math3D.lerp(v,socket[i],t));
+            const rx=[.060,.041,.042,.058][j],rz=[.052,.039,.041,.051][j];
+            rings.push(Array.from({length:N},(_,i)=>{
+                const a=i*Math3D.TAU/N;
+                return [c[0]+Math.sin(a)*rx,c[1],c[2]+Math.cos(a)*rz];
+            }));
+        }
+        for(let j=0;j<3;j++)for(let i=0;i<N;i++){
+            const k=(i+1)%N;b.quad(rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]);
+        }
+        rig.neckMesh.update(b.vertices);rig.neckMesh.smoothNormals();
+    }
+};
+const ShoeDetails=Primitive.lathe("Rounded curved instep strap",[[0,.49,.30],[.6,.50,.28],[1,.43,.25]],12);
+
+const GirlMotion = {
+    update(rig,actor,clock){
+        rig.syncTransform(actor);
+        const g=SharedGeometry,b=FirstPersonGeometry,m=GirlMaterials;
+        const {clamp,lerp}=Math3D;
+        const crouch=actor.crouchAmount||0,move=actor.motion||0,run=actor.run?move:0;
+        const fear=actor.fear||0,t=actor.step;
+        const breath=Math.sin(clock*(1.8+fear*4))*(.007+fear*.007);
+        const tremor=Math.sin(clock*21)*fear*.007;
+        const hip=lerp(.83,.47,crouch)+Math.abs(Math.sin(t))*.023*move;
+        const lean=.14+.18*crouch+.09*run+.045*fear;
+        const sway=Math.sin(t)*.025*move,neck=hip+.48-.07*crouch;
+        const pelvis=[sway,hip,-.05];
+        const shoulderY=neck-.08+breath;
+        const legs=[];
+        for(let i=0;i<2;i++){
+            const side=i?1:-1,tag=i?"Right":"Left",a=t+i*Math.PI;
+            const stride=Math.sin(a)*(.24+.11*run-.11*crouch)*move;
+            const lift=Math.max(0,Math.cos(a))*.09*move;
+            const knee=[side*.095,lerp(.45,.28,crouch)+lift*.45,.04+.22*crouch+stride*.45];
+            const ankle=[side*.097,.105+lift,stride-.075*crouch];
+            legs.push([[side*.081+sway,hip,-.05],knee]);
+            rig.segment(tag+" bare thigh",b.thigh,[side*.081+sway,hip,-.05],knee,.124,.124,m.skin,[0,0,1]);
+            rig.segment(tag+" bare shin",b.shin,knee,ankle,.097,.106,m.skin,[0,0,1]);
+            rig.part(tag+" shoe sole",b.sole,[ankle[0],ankle[1]-.097,ankle[2]+.055],[.136,.026,.249],m.sole);
+            rig.part(tag+" Mary Jane",b.shoe,[ankle[0],ankle[1]-.072,ankle[2]+.054],[.132,.078,.242],m.boot);
+            rig.part(tag+" strap",ShoeDetails,[ankle[0],ankle[1]-.025,ankle[2]-.005],[.116,.025,.052],m.cuff);
+            rig.part(tag+" heel",g.box,[ankle[0],ankle[1]-.10,ankle[2]-.028],[.10,.018,.075],m.sole);
+            rig.part(tag+" welt",b.sole,[ankle[0],ankle[1]-.078,ankle[2]+.054],[.135,.009,.247],m.cuff);
+            rig.part(tag+" buckle",g.box,[ankle[0]+side*.053,ankle[1]-.004,ankle[2]-.008],[.022,.012,.036],m.buckle);
+            const swing=-Math.sin(a)*.16*move*(1+run*.4)*(1-.7*crouch);
+            const shoulder=[sway+side*.15,shoulderY,lean*.65];
+            const elbow=[sway+side*.17,lerp(hip+.20,hip+.17,crouch)+run*.04,lean*.65+swing*.6+.07*crouch];
+            let wrist=[side*(.15-.025*fear)+sway+tremor,lerp(hip-.015,hip-.13,crouch)+run*.13+.12*fear,
+                lean*.7+swing+.14*crouch+.12*fear];
+            const reach=side===1?Math.sin(Math.PI*clamp(actor.interaction||0,0,1)):0;
+            wrist=[wrist[0]*(1-reach*.5),wrist[1]+reach*.3,wrist[2]+reach*.28];
+            rig.segment(tag+" upper sleeve",b.sleeve,shoulder,elbow,.098,.104,m.sleeve,[0,0,1]);
+            rig.segment(tag+" lower sleeve",b.sleeve,elbow,wrist,.080,.084,m.sleeve,[0,0,1]);
+            const unit=Math3D.normalize(Math3D.sub(wrist,elbow));
+            rig.segment(tag+" cuff",b.cuff,wrist.map((v,j)=>v-unit[j]*.025),wrist,.073,.074,m.cuff,[0,0,1]);
+            rig.segment(tag+" hand",b.hands[i],wrist,[wrist[0]-side*.009,wrist[1]-.085+reach*.06,wrist[2]+.035+reach*.05],.087,.055,m.skin,[0,0,1]);
+        }
+        SkirtAnimation.update(rig,pelvis,legs,t,move,crouch);
+        rig.segment("Fitted black jacket",b.jacket,pelvis,[sway,shoulderY+.035,lean*.73],.365,.28,m.sleeve,[0,0,1]);
+        rig.segment("Waistband",b.cuff,[sway,hip-.027,-.035],[sway,hip+.015,-.025],.30,.226,m.belt,[0,0,1]);
+        
+        rig.head.position=[sway,neck+.008+breath,lean];
+        rig.head.rotationY=actor.headYaw||0;
+        rig.head.size=[.83,.82,.84];
+        rig.hair.rotationY=Math.sin(t)*.025*move;
+        NeckAnimation.update(rig,[sway,shoulderY+.008,lean*.73]);
+        const blinkPhase=(clock+1.2)%3.9;
+        const blink=blinkPhase<.17?1-.92*Math.sin(blinkPhase/.17*Math.PI):1;
+        for(const lid of rig.eyelids)lid.size=[1,blink,1];
+    }
+};
+class PatrolRobotModel extends CharacterRig {
+    constructor(){super("Heavy law-enforcement mech");this.shadow.visible=false;this.size=[1,1.15,1];}
+}
+const MechArmor=Primitive.lathe("Faceted heavy armor",[[0,.34,.32],[.18,.48,.44],[.82,.50,.50],[1,.36,.36]],6);
+const RobotAnimation = {
+    update(rig,actor){
+        rig.syncTransform(actor);
+        const g=SharedGeometry,m=Materials;
+        const t=actor.anim,moving=actor.moving?1:0;
+        const impact=Math.pow(Math.abs(Math.cos(t)),12)*moving;
+        const hip=1.48-impact*.075,top=2.92-impact*.085;
+        for(const side of [-1,1]){
+            const tag=side<0?"Left":"Right",a=t+(side===1?Math.PI:0);
+            const swing=Math.sin(a)*.42*moving;
+            const lift=Math.max(0,Math.cos(a))*.20*moving;
+            const knee=[side*.49,.86+lift*.6,swing*.55+.10],foot=[side*.53,.22+lift,swing];
+            rig.segment(tag+" thigh",MechArmor,[side*.46,hip,0],knee,.56,.63,m.robotBlack,[0,0,1]);
+            rig.part(tag+" knee",g.box,[knee[0],knee[1]-.19,knee[2]+.22],[.49,.42,.35],m.metal);
+            rig.segment(tag+" armored shin",MechArmor,knee,foot,.65,.62,m.robotCoat,[0,0,1]);
+            rig.part(tag+" foot",g.box,[foot[0],lift+.025,foot[2]+.16],[.71,.24,.90],m.robotBlack);
+            rig.part(tag+" toe plate",g.box,[foot[0],lift+.12,foot[2]+.40],[.63,.19,.38],m.metal);
+        }
+        rig.part("Pelvis",g.box,[0,hip-.30,0],[1.30,.49,.79],m.robotBlack);
+        rig.segment("Broad armored chest",MechArmor,[0,hip-.02,0],[0,top+.29,0],1.93,1.10,m.robotCoat,[0,0,1]);
+        rig.part("Chest breastplate",g.box,[0,hip+.46,.48],[1.21,.69,.23],m.robotBlack);
+        rig.part("Upper visor housing",g.box,[0,top-.40,.49],[.70,.47,.28],m.robotBlack);
+        rig.part("Recessed black visor",g.box,[0,top-.28,.646],[.56,.20,.075],m.robotFace);
+        rig.part("Single red optical slit",g.box,[0,top-.25,.696],[.32,.11,.065],m.redEye);
+        for(const side of [-1,1]){
+            const tag=side<0?"Left":"Right",swing=Math.sin(t+(side>0?0:Math.PI))*.13*moving;
+            const shoulder=[side*.91,top-.20,0],elbow=[side*.94,hip+.35,swing],hand=[side*.91,hip-.18,swing];
+            rig.part(tag+" shoulder pauldron",g.box,[shoulder[0],top-.35,0],[.55,.58,.87],m.robotBlack);
+            rig.part(tag+" shoulder inset",g.box,[shoulder[0],top+.20,-.02],[.45,.13,.72],m.metal);
+            rig.segment(tag+" heavy arm",MechArmor,shoulder,elbow,.45,.47,m.robotCoat,[0,0,1]);
+            rig.segment(tag+" gauntlet",g.box,elbow,hand,.43,.47,m.robotBlack,[0,0,1]);
+            rig.part(tag+" fist",g.box,[hand[0],hand[1]-.18,hand[2]],[.39,.31,.43],m.metal);
+            rig.part(tag+" back exhaust",g.box,[side*.46,top-.30,-.61],[.32,.72,.28],m.rust);
+        }
+    }
+};
+</script>
+
+<!-- 03-level -->
+<script>
+/**
+ * LEVEL DATA — Edit this section to redesign the game without touching engine code.
+ * position = [x, y, z]; size = [width, height, depth].
+ * Five patrol lanes and two traversable sides are copied from the original level.
+ */
+const LEVEL_01 = {
+    name: "废弃工业区",
+    bounds: {left:-11,right:11,near:3,far:-108},
+    spawn: [0,0,1],
+    switch: [-7.0,0,-38.0],
+    device: [6.2,0,-53.4],
+    exit: [0,0,-106],
+    // Each sealed row spans the complete level width except its two narrow openings.
+    covers: [
+        {type:"sealed", position:[-9.062,0,-6], size:[4.575,3.6,4.3]},
+        {type:"sealed", position:[-0.625,0,-6], size:[8.4,3.6,4.3]},
+        {type:"sealed", position:[8.488,0,-6], size:[5.725,3.6,4.3]},
+        {type:"sealed", position:[-8.275,0,-22], size:[6.15,3.9,5.0]},
+        {type:"sealed", position:[1.025,0,-22], size:[8.45,3.9,5.0]},
+        {type:"sealed", position:[9.25,0,-22], size:[4.2,3.9,5.0]},
+        {type:"sealed", position:[-9.462,0,-29.5], size:[3.775,3.4,4.0]},
+        {type:"sealed", position:[-2.225,0,-29.5], size:[6.8,3.4,4.0]},
+        {type:"sealed", position:[7.287,0,-29.5], size:[8.125,3.4,4.0]},
+        {type:"sealed", position:[-9.075,0,-43], size:[4.55,3.8,4.5]},
+        {type:"sealed", position:[-0.175,0,-43], size:[9.25,3.8,4.5]},
+        {type:"sealed", position:[8.85,0,-43], size:[5.0,3.8,4.5]},
+        {type:"sealed", position:[-7.85,0,-51], size:[7.0,3.5,3.7]},
+        {type:"sealed", position:[1.375,0,-51], size:[7.65,3.5,3.7]},
+        {type:"sealed", position:[9.275,0,-51], size:[4.15,3.5,3.7]},
+        {type:"sealed", position:[-9.475,0,-65], size:[3.75,3.9,4.6]},
+        {type:"sealed", position:[-1.787,0,-65], size:[7.625,3.9,4.6]},
+        {type:"sealed", position:[7.662,0,-65], size:[7.375,3.9,4.6]},
+        {type:"sealed", position:[-8.262,0,-73], size:[6.175,3.4,3.8]},
+        {type:"sealed", position:[0.588,0,-73], size:[7.625,3.4,3.8]},
+        {type:"sealed", position:[8.875,0,-73], size:[4.95,3.4,3.8]},
+        {type:"sealed", position:[-9.45,0,-87], size:[3.8,3.9,4.4]},
+        {type:"sealed", position:[-2.237,0,-87], size:[6.825,3.9,4.4]},
+        {type:"sealed", position:[7.287,0,-87], size:[8.125,3.9,4.4]},
+        {type:"sealed", position:[-8.275,0,-100], size:[6.15,3.5,3.8]},
+        {type:"sealed", position:[0.625,0,-100], size:[7.65,3.5,3.8]},
+        {type:"sealed", position:[8.85,0,-100], size:[5.0,3.5,3.8]},
+        {type:"machine", position:[-1.1,0,-1.4], size:[2.400,1.380,1.500]},
+        {type:"crate", position:[7.6,0,-1.8], size:[1.700,1.080,1.700]},
+        {type:"barrel", position:[-7.3,0,-9.4], size:[0.75,1.05,0.75]},
+        {type:"locker", position:[-3.2,0,-10.3], size:[1.044,2.150,0.656]},
+        {type:"machine", position:[1.9,0,-10.2], size:[2.600,1.380,1.600]},
+        {type:"crate", position:[7.1,0,-10.5], size:[1.500,1.080,1.300]},
+        {type:"block", position:[-8.8,0,-17.8], size:[2.4,1.2,1.8]},
+        {type:"machine", position:[-2.2,0,-17.8], size:[2.600,1.380,1.600]},
+        {type:"locker", position:[3.8,0,-17.3], size:[0.864,2.150,0.656]},
+        {type:"barrel", position:[8.0,0,-17.5], size:[0.8,1.05,0.8]},
+        {type:"crate", position:[-8.8,0,-26.2], size:[2.000,1.080,1.800]},
+        {type:"barrel", position:[-5.4,0,-25.9], size:[0.7,1.05,0.7]},
+        {type:"machine", position:[-0.1,0,-26.2], size:[2.400,1.380,1.500]},
+        {type:"locker", position:[8.0,0,-26.2], size:[1.008,2.150,0.820]},
+        {type:"crate", position:[8.9,0,-26.3], size:[2.000,1.080,1.800]},
+        {type:"crate", position:[-8.6,0,-33.2], size:[1.800,1.080,1.400]},
+        {type:"machine", position:[-2.7,0,-33.3], size:[2.800,1.380,1.600]},
+        {type:"barrel", position:[4.0,0,-33.4], size:[0.75,1,0.75]},
+        {type:"locker", position:[8.0,0,-33.4], size:[1.080,2.150,0.738]},
+        {type:"locker", position:[-9.1,0,-39.6], size:[1.008,2.150,0.820]},
+        {type:"machine", position:[-1.2,0,-39.4], size:[2.600,1.380,1.500]},
+        {type:"barrel", position:[3.4,0,-39.3], size:[0.8,1.1,0.8]},
+        {type:"crate", position:[8.5,0,-39.5], size:[1.800,1.080,1.500]},
+        {type:"machine", position:[-8.6,0,-47.3], size:[2.800,1.380,1.700]},
+        {type:"crate", position:[-1.0,0,-47.5], size:[2.500,1.080,1.700]},
+        {type:"locker", position:[3.0,0,-47.3], size:[0.864,2.150,0.656]},
+        {type:"barrel", position:[8.2,0,-47.5], size:[0.8,1.05,0.8]},
+        {type:"machine", position:[-7.5,0,-54.7], size:[2.400,1.380,1.800]},
+        {type:"crate", position:[0,0,-54.3], size:[2.800,1.080,1.650]},
+        {type:"barrel", position:[4.4,0,-54.3], size:[0.7,1.05,0.7]},
+        {type:"locker", position:[9.3,0,-54.4], size:[0.864,2.150,0.738]},
+        {type:"crate", position:[-9.0,0,-61.5], size:[2.000,1.080,1.550]},
+        {type:"machine", position:[-2.4,0,-61.4], size:[2.500,1.380,1.550]},
+        {type:"locker", position:[5.5,0,-61.5], size:[1.152,2.150,0.738]},
+        {type:"barrel", position:[8.5,0,-61.3], size:[0.75,1.05,0.75]},
+        {type:"locker", position:[-8.5,0,-69.2], size:[1.224,2.150,0.820]},
+        {type:"machine", position:[-1.3,0,-69.5], size:[2.800,1.380,1.700]},
+        {type:"crate", position:[3.1,0,-69.5], size:[1.400,1.080,1.400]},
+        {type:"barrel", position:[8.3,0,-69.1], size:[0.82,1.05,0.82]},
+        {type:"barrel", position:[-6.4,0,-76.7], size:[0.75,1.05,0.75]},
+        {type:"machine", position:[-1.2,0,-76.3], size:[2.800,1.380,1.600]},
+        {type:"locker", position:[7.9,0,-76.5], size:[1.080,2.150,0.738]},
+        {type:"crate", position:[-9,0,-83.5], size:[1.800,1.080,1.500]},
+        {type:"locker", position:[-2.9,0,-83.3], size:[1.152,2.150,0.738]},
+        {type:"machine", position:[5.6,0,-83.5], size:[2.500,1.380,1.600]},
+        {type:"barrel", position:[8.8,0,-83.4], size:[0.8,1.0,0.8]},
+        {type:"machine", position:[-2.9,0,-90.9], size:[2.600,1.380,1.600]},
+        {type:"locker", position:[6.0,0,-90.8], size:[1.080,2.150,0.738]},
+        {type:"barrel", position:[-8.4,0,-91.0], size:[0.8,1.05,0.8]},
+        {type:"crate", position:[-8.6,0,-96.9], size:[2.000,1.080,1.500]},
+        {type:"machine", position:[-0.2,0,-96.8], size:[2.600,1.380,1.500]},
+        {type:"barrel", position:[8.5,0,-96.7], size:[0.8,1.05,0.8]},
+        {type:"locker", position:[-7.7,0,-104.4], size:[1.008,2.150,0.820]},
+        {type:"crate", position:[6.8,0,-104.5], size:[2.400,1.080,1.700]},
+    ],
+    robots: [
+        {route:[[-9,-14],[9,-14]], initialYaw: Math.PI/2, startWait:.4},
+        {route:[[9,-36],[-9,-36]], initialYaw:-Math.PI/2, startWait:1.3},
+        {route:[[-9,-58],[9,-58]], initialYaw: Math.PI/2, startWait:2.2},
+        {route:[[9,-80],[-9,-80]], initialYaw:-Math.PI/2, startWait:3.1},
+        {route:[[-9,-94],[9,-94]], initialYaw: Math.PI/2, startWait:4.0}
+    ]
+};
+const CONFIG = {
+    movement: {walkSpeed:2.65, runSpeed:4.9, radius:.27, staminaUse:19, staminaRecover:18},
+    robot: {patrolSpeed:1.38, investigateSpeed:1.55, chaseSpeed:2.65, returnSpeed:1.45,
+        radius:1.16, visionRange:14.5, visionAngle:110*Math.PI/180,
+        chaseRange:17, chaseAngle:120*Math.PI/180, captureDistance:1.42,
+        investigationSeconds:8, searchSeconds:3.5},
+    switch: {useDistance:1.85, attractionRange:25, cooldown:21, deviceSeconds:10.5}
+};
+
+class SeededRandom {
+    constructor(seed=2432) {this.seed=seed;}
+    next() {this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296;}
+}
+class LevelLoader {
+    constructor(data, random) {
+        this.data=data;
+        this.random=random;
+        this.root=new Node3D("Environment");
+        this.obstacles=[];
+    }
+    group(name) {return this.root.add(new Node3D(name));}
+    build() {
+        this.buildGround();
+        this.buildWalls();
+        this.buildPipes();
+        // No continuous road markings inside the sealed factory corridors.
+        this.buildCovers();
+        this.buildInteraction();
+        this.buildExit();
+        return {
+            scene:this.root,
+            batch:StaticBatch.fromTree(this.root),
+            bounds:this.data.bounds,
+            obstacles:this.obstacles
+        };
+    }
+    buildGround() {
+        const group=this.group("Ground");
+        const rnd=()=>this.random.next();
+        addBox(group,"Foundation",[0,-.4,-52.5],[24,.4,115],Materials.asphalt);
+        for(let iz=0;iz<28;iz++) for(let ix=0;ix<6;ix++) {
+            const v=.35+rnd()*.035;
+            addBox(group,"Industrial floor tile",[-10+ix*4,-.035,3-iz*4],
+                [3.985,.036,3.985],Material.fromColor([v*.94,v,v*.97]));
+        }
+        for(let i=0;i<175;i++){
+            const x=(rnd()-.5)*21,z=2-rnd()*109;
+            addBox(group,"Ground debris",[x,.003,z],[.06+rnd()*.26,.012,.06+rnd()*.5],
+                Materials.debris,rnd()*Math3D.TAU);
+        }
+    }
+    buildWalls() {
+        const walls=this.group("Factory walls");
+        for(let i=0;i<20;i++){
+            const z=-2-i*5.5;
+            for(const x of [-11.8,11.8]){
+                const panel=walls.add(new Node3D("Wall module",{position:[x,0,z]}));
+                addBox(panel,"Concrete panel",[0,0,0],[.75,2.9+this.random.next()*1.4,5.45],Materials.wall);
+                addBox(panel,"Footing",[0,0,0],[.92,.25,5.5],Materials.darkConcrete);
+                addBox(panel,"Beam",[0,2.2,0],[.86,.14,5.5],Materials.darkConcrete);
+                addBox(panel,"Rusty fixture",[0,3.1,-.8],[1.08,.3,.7],Materials.rust);
+                if(i%2===0){
+                    addBox(panel,"Pillar",[0,0,1.4],[1.14,4.35,.54],Materials.darkConcrete);
+                    addBox(panel,"Pipe bracket",[0,3.65,1.4],[.95,.12,1.3],Materials.iron);
+                }
+            }
+        }
+    }
+    buildPipes() {
+        const group=this.group("Pipework and lamps");
+        for(const side of [-1,1]) for(let i=0;i<13;i++){
+            const z=-5-i*8;
+            addBox(group,"Pipe",[side*11.25,3.2,z],[.32,.32,7.94],Materials.rust);
+            addBox(group,"Pipe connector",[side*11.2,3.05,z-2.8],[.45,.43,.45],Materials.darkConcrete);
+            if(i%3===0){
+                addBox(group,"Light bracket",[side*10.95,3.1,z],[.35,.19,1.3],Materials.iron);
+                addBox(group,"Lamp",[side*10.7,2.96,z],[.14,.16,.75],Materials.lamp);
+            }
+        }
+    }
+    buildRoadMarks() {
+        const group=this.group("Road markings");
+        for(let i=0;i<21;i++){
+            const z=-i*5.2;
+            for(const x of [-2.4,2.4])
+                addBox(group,"Road marking",[x,.012,z],[.09,.008,1.7],Materials.roadMark);
+        }
+    }
+    buildCovers() {
+        const group=this.group("Cover objects");
+        for(const entry of this.data.covers){
+            const [x,y,z]=entry.position,[w,h,d]=entry.size;
+            const prefab=CoverPrefabs[entry.type];
+            if(!prefab) throw new Error("Unknown prefab: "+entry.type);
+            const node=prefab(entry);
+            node.position=[x,y,z];
+            group.add(node);
+            addBox(group,"Baked contact shadow",[x+.13,.012,z+.16],[w+.25,.009,d+.30],
+                Material.fromColor([.19,.22,.22]));
+            // Collision and vision share the exact same cover dimensions.
+            this.obstacles.push({x,z,w,h,d,left:x-w/2,right:x+w/2,near:z+d/2,far:z-d/2});
+        }
+    }
+    buildInteraction(){
+        const controls=this.root.add(new Node3D("Control switch",{position:this.data.switch}));
+        addBox(controls,"Stand",[0,0,0],[.55,1.08,.58],Materials.darkConcrete);
+        addBox(controls,"Housing",[0,1.08,0],[.73,.38,.68],Materials.iron);
+        addBox(controls,"Switch",[0,1.21,.35],[.18,.15,.05],Materials.switchOrange);
+        const device=this.root.add(new Node3D("Faulty device",{position:this.data.device}));
+        addBox(device,"Base",[0,0,0],[1.15,.31,.94],Materials.darkConcrete);
+        addBox(device,"Motor",[0,.31,0],[.88,1.05,.73],Materials.iron);
+        addBox(device,"Rusty housing",[0,1.36,0],[.35,.28,.35],Materials.rust);
+        addBox(device,"Cap",[0,1.57,0],[.2,.14,.2],Materials.darkConcrete);
+    }
+    buildExit(){
+        let group=this.group("Escape gate");
+        for(const x of [-5.7,5.7])
+            addBox(group,"End wall",[x,0,-108],[10.2,4.2,.8],Materials.concrete);
+        for(const x of [-2,2])
+            addBox(group,"Gate post",[x,0,-107.4],[.48,4,.9],Materials.darkConcrete);
+        addBox(group,"Gate beam",[0,3.75,-107.4],[4.4,.55,.9],Materials.darkConcrete);
+        addBox(group,"Exit floor",[0,.015,-106.15],[3.2,.025,2.1],Materials.exitFloor);
+        addBox(group,"Exit light",[0,3.55,-106.89],[1.8,.14,.06],Materials.exitLight);
+    }
+}
+</script>
+
+<!-- 04-physics -->
+<script>
+/**
+ * COLLISION AND NAVIGATION
+ * Top-down 2D collision is sufficient for this single-level 3D stealth game.
+ * Collider height also drives the ray-clipped vision fan.
+ */
+class CollisionWorld {
+    constructor(bounds,obstacles){
+        this.bounds=bounds;
+        this.obstacles=obstacles;
+    }
+    isFree(x,z,radius=.27){
+        const b=this.bounds;
+        if(x<b.left+radius||x>b.right-radius||z<b.far+radius||z>b.near-radius)return false;
+        return !this.obstacles.some(o=>x>o.left-radius&&x<o.right+radius&&
+            z>o.far-radius&&z<o.near+radius);
+    }
+    move(actor,dx,dz,radius=.27){
+        const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
+        for(let i=0;i<steps;i++){
+            if(this.isFree(actor.x+dx/steps,actor.z,radius)) actor.x+=dx/steps;
+            if(this.isFree(actor.x,actor.z+dz/steps,radius)) actor.z+=dz/steps;
+        }
+    }
+    static rayBox(x,z,dx,dz,b){
+        let low=0,high=1e6;
+        for(const [p,d,min,max] of [[x,dx,b.left,b.right],[z,dz,b.far,b.near]]){
+            if(Math.abs(d)<1e-8){
+                if(p<min||p>max)return Infinity;
+            }else{
+                let near=(min-p)/d,far=(max-p)/d;
+                if(near>far)[near,far]=[far,near];
+                low=Math.max(low,near);
+                high=Math.min(high,far);
+                if(low>high)return Infinity;
+            }
+        }
+        return high<.0001?Infinity:low;
+    }
+    rayDistance(x,z,dx,dz,range,minHeight){
+        let end=range;
+        for(const obstacle of this.obstacles){
+            if(obstacle.h+1e-4<minHeight)continue;
+            end=Math.min(end,CollisionWorld.rayBox(x,z,dx,dz,obstacle));
+        }
+        const b=this.bounds;
+        if(dx>0)end=Math.min(end,(b.right-x)/dx);
+        else if(dx<0)end=Math.min(end,(b.left-x)/dx);
+        if(dz>0)end=Math.min(end,(b.near-z)/dz);
+        else if(dz<0)end=Math.min(end,(b.far-z)/dz);
+        return Math.max(0,end);
+    }
+    lineFree(x,z,X,Z,radius=.31){
+        const dx=X-x,dz=Z-z,n=Math.ceil(Math.hypot(dx,dz)/.25);
+        for(let i=1;i<=n;i++)
+            if(!this.isFree(x+dx*i/n,z+dz*i/n,radius))return false;
+        return true;
+    }
+}
+class NavigationGrid {
+    constructor(world,cell=.5,radius=.35){
+        this.world=world;this.radius=radius;
+        this.cell=cell;
+        this.cols=Math.ceil((world.bounds.right-world.bounds.left)/cell);
+        this.rows=Math.ceil((world.bounds.near-world.bounds.far)/cell);
+        this.grid=new Uint8Array(this.cols*this.rows);
+        for(let j=0;j<this.rows;j++)for(let i=0;i<this.cols;i++)
+            this.grid[j*this.cols+i]=world.isFree(this.x(i),this.z(j),radius)?1:0;
+    }
+    x(i){return this.world.bounds.left+this.cell/2+i*this.cell;}
+    z(j){return this.world.bounds.near-this.cell/2-j*this.cell;}
+    nearestCell(x,z){
+        const {clamp}=Math3D;
+        const i=clamp(Math.round((x-this.world.bounds.left-this.cell/2)/this.cell),0,this.cols-1);
+        const j=clamp(Math.round((this.world.bounds.near-this.cell/2-z)/this.cell),0,this.rows-1);
+        let best=-1,distance=Infinity;
+        for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){
+            const ni=i+di,nj=j+dj;
+            if(ni<0||ni>=this.cols||nj<0||nj>=this.rows)continue;
+            const id=nj*this.cols+ni;
+            if(this.grid[id]){
+                const d=Math.hypot(this.x(ni)-x,this.z(nj)-z);
+                if(d<distance){best=id;distance=d;}
+            }
+        }
+        return best;
+    }
+    findPath(x,z,X,Z){
+        if(this.world.lineFree(x,z,X,Z,this.radius))return [[X,Z]];
+        const start=this.nearestCell(x,z),goal=this.nearestCell(X,Z);
+        if(start<0||goal<0)return [];
+        const count=this.cols*this.rows;
+        const f=new Float32Array(count),cost=new Float32Array(count);
+        const previous=new Int32Array(count),closed=new Uint8Array(count);
+        cost.fill(Infinity);previous.fill(-1);
+        const open=[start],tx=goal%this.cols,tz=Math.floor(goal/this.cols);
+        const heuristic=id=>Math.hypot(id%this.cols-tx,Math.floor(id/this.cols)-tz);
+        cost[start]=0;f[start]=heuristic(start);
+        let found=false;
+        const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        while(open.length){
+            let best=0;
+            for(let i=1;i<open.length;i++)if(f[open[i]]<f[open[best]])best=i;
+            const id=open[best];
+            open[best]=open[open.length-1];open.pop();
+            if(closed[id])continue;
+            if(id===goal){found=true;break;}
+            closed[id]=1;
+            const ix=id%this.cols,iz=Math.floor(id/this.cols);
+            for(const [dx,dz] of directions){
+                const a=ix+dx,b=iz+dz;
+                if(a<0||a>=this.cols||b<0||b>=this.rows)continue;
+                const n=b*this.cols+a;
+                if(!this.grid[n]||closed[n])continue;
+                if(dx&&dz&&(!this.grid[iz*this.cols+a]||!this.grid[b*this.cols+ix]))continue;
+                const v=cost[id]+(dx&&dz?1.414:1);
+                if(v<cost[n]){
+                    cost[n]=v;previous[n]=id;f[n]=v+heuristic(n);open.push(n);
+                }
+            }
+        }
+        if(!found)return [];
+        const reverse=[];
+        let id=goal;
+        while(id!==start&&id>=0){
+            reverse.push([this.x(id%this.cols),this.z(Math.floor(id/this.cols))]);
+            id=previous[id];
+        }
+        if(id<0)return [];
+        reverse.reverse();
+        if(!reverse.length)reverse.push([this.x(goal%this.cols),this.z(Math.floor(goal/this.cols))]);
+        if(this.world.isFree(X,Z,this.radius))reverse.push([X,Z]);
+        // Simplify only where the direct segment is collision-free.
+        const result=[];
+        let px=x,pz=z;
+        while(reverse.length){
+            let k=0;
+            for(let i=Math.min(reverse.length-1,14);i>0;i--){
+                if(this.world.lineFree(px,pz,reverse[i][0],reverse[i][1],this.radius)){k=i;break;}
+            }
+            const q=reverse[k];result.push(q);
+            px=q[0];pz=q[1];reverse.splice(0,k+1);
+        }
+        return result;
+    }
+}
+class VisionSensor {
+    constructor(world,config){
+        this.world=world;
+        this.config=config;
+    }
+    parameters(robot,player){
+        const chase=robot.state==="chase";
+        return {
+            range:chase?this.config.chaseRange:this.config.visionRange,
+            arc:chase?this.config.chaseAngle:this.config.visionAngle,
+            coverHeight:player.crouchAmount>.55?.85:player.run?1.52:1.30
+        };
+    }
+    canSee(robot,player){
+        const dx=player.x-robot.x,dz=player.z-robot.z,distance=Math.hypot(dx,dz);
+        const {range,arc,coverHeight}=this.parameters(robot,player);
+        if(distance>range)return false;
+        if(distance<.08)return true;
+        if(Math.abs(Math3D.angleDifference(robot.dir,Math.atan2(dx,dz)))>arc/2)return false;
+        return this.world.rayDistance(robot.x,robot.z,dx/distance,dz/distance,range,coverHeight)>=distance-.03;
+    }
+    buildFan(robot,player){
+        const {range,arc,coverHeight}=this.parameters(robot,player);
+        const angles=[];
+        for(let i=0;i<=42;i++)angles.push(robot.dir-arc/2+i*arc/42);
+        // Cast around obstacle corners so the wedge ends sharply at visible walls.
+        for(const b of this.world.obstacles){
+            if(b.h<coverHeight||Math.hypot(b.x-robot.x,b.z-robot.z)>range+Math.max(b.w,b.d))continue;
+            for(const x of [b.left,b.right])for(const z of [b.far,b.near]){
+                const a=Math3D.angleDifference(robot.dir,Math.atan2(x-robot.x,z-robot.z));
+                if(Math.abs(a)<arc/2){
+                    for(const delta of [-.001,0,.001])
+                        angles.push(robot.dir+Math3D.clamp(a+delta,-arc/2,arc/2));
+                }
+            }
+        }
+        angles.sort((a,b)=>a-b);
+        const points=angles.map(a=>{
+            const dx=Math.sin(a),dz=Math.cos(a);
+            const d=this.world.rayDistance(robot.x,robot.z,dx,dz,range,coverHeight);
+            return [robot.x+dx*d,.027,robot.z+dz*d];
+        });
+        const builder=new GeometryBuilder();
+        for(let i=1;i<points.length;i++)builder.triangle([robot.x,.027,robot.z],points[i],points[i-1]);
+        return builder.vertices;
+    }
+}
+</script>
+
+<!-- 05-gameplay -->
+<script>
+/** GAMEPLAY — Player, robot AI, switch, particles, camera, HUD. */
+const $ = id=>document.getElementById(id);
+class PlayerController {
+    constructor(config,world){
+        this.config=config;this.world=world;
+    }
+    create(x,z){
+        return {x,z,dir:Math.PI,pose:0,step:0,run:false,move:false,stamina:100,alert:0,headYaw:0,crouchAmount:1,motion:0,fear:0,interaction:0};
+    }
+    update(player,input,camera,clock,dt){
+        const [dx,dz]=input.motion(camera.yaw),{clamp,lerp,rotateTowards}=Math3D;
+        const cfg=this.config;
+        player.move=Math.hypot(dx,dz)>.07;
+        player.run=player.move&&(input.keys.shift||input.sprintHeld)&&player.stamina>2;
+        const crouch=!player.run&&(!player.move||input.keys.c||input.keys.control);
+        player.crouchAmount=lerp(player.crouchAmount,crouch?1:0,Math.min(1,dt*6));
+        player.motion=lerp(player.motion,player.move?1:0,Math.min(1,dt*7));
+        player.interaction=Math.max(0,player.interaction-dt*1.6);
+        player.stamina=clamp(player.stamina+dt*(player.run?-cfg.staminaUse:cfg.staminaRecover),0,100);
+        if(player.move){
+            player.dir=rotateTowards(player.dir,Math.atan2(dx,dz),dt,9);
+            const speed=player.run?cfg.runSpeed:crouch?1.55:cfg.walkSpeed;
+            this.world.move(player,dx*dt*speed,dz*dt*speed,cfg.radius);
+            player.step+=dt*(player.run?12.1:crouch?5.8:8.4);
+        }
+        player.pose=lerp(player.pose,player.run?2:player.move?1:0,Math.min(1,dt*7));
+        player.headYaw=lerp(player.headYaw,player.move?Math.sin(clock*2)*.045:
+            Math.sin(clock*1.12)*.55,Math.min(1,dt*4));
+    }
+}
+class ParticleSystem {
+    constructor(random){
+        this.random=random;
+        this.particles=[];
+        this.root=new Node3D("Spark particles");
+        this.pool=[];
+    }
+    reset(){this.particles=[];this.root.children=[];this.pool=[];}
+    emit(x,y,z,count=3){
+        const rnd=()=>this.random.next();
+        for(let i=0;i<count;i++)this.particles.push({
+            x,y,z,vx:(rnd()-.5)*2.7,vy:.55+rnd()*1.8,vz:(rnd()-.5)*2.7,
+            life:.16+rnd()*.27,size:.035+rnd()*.035
+        });
+    }
+    update(dt){
+        for(const p of this.particles){
+            p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=7*dt;
+        }
+        this.particles=this.particles.filter(p=>p.life>0&&p.y>-.03);
+    }
+    syncNodes(){
+        for(let i=0;i<this.particles.length;i++){
+            if(!this.pool[i]){
+                const mesh=new MeshNode("Spark "+i,SharedGeometry.box,Materials.spark);
+                this.pool[i]=this.root.add(mesh);
+            }
+            const p=this.particles[i],node=this.pool[i];
+            node.visible=true;
+            node.position=[p.x,Math.max(.028,p.y),p.z];
+            node.size=[p.size,p.size*1.8,p.size];
+        }
+        for(let i=this.particles.length;i<this.pool.length;i++)this.pool[i].visible=false;
+    }
+}
+/** Arcade security shot: short tracking stage, locked warning, then one projectile. */
+class SecurityFire {
+    constructor(world,particles){this.world=world;this.particles=particles;this.bullets=[];}
+    reset(){this.bullets=[];}
+    muzzle(robot){
+        const y=(2.72-Math.pow(Math.abs(Math.cos(robot.anim)),12)*(robot.moving?.085:0))*1.15;
+        return [robot.x+Math.sin(robot.dir)*.72,y,robot.z+Math.cos(robot.dir)*.72];
+    }
+    target(player){return [player.x,1.12-.38*(player.crouchAmount||0),player.z];}
+    // Slab intersection: normalized distance along segment, or Infinity.
+    static hitBox(a,b,lo,hi){
+        let enter=0,exit=1;
+        for(let i=0;i<3;i++){
+            const d=b[i]-a[i];
+            if(Math.abs(d)<1e-8){if(a[i]<lo[i]||a[i]>hi[i])return Infinity;continue;}
+            let x=(lo[i]-a[i])/d,y=(hi[i]-a[i])/d;
+            if(x>y)[x,y]=[y,x];
+            enter=Math.max(enter,x);exit=Math.min(exit,y);
+            if(enter>exit)return Infinity;
+        }
+        return enter;
+    }
+    wallHit(a,b){
+        let first=Infinity;
+        for(const o of this.world.obstacles)
+            first=Math.min(first,SecurityFire.hitBox(a,b,[o.left,0,o.far],[o.right,o.h,o.near]));
+        return first;
+    }
+    aim(robot,player,dt,notify){
+        robot.fireCooldown=Math.max(0,(robot.fireCooldown||0)-dt);
+        if(!robot.aim){
+            if(robot.state!=="chase"||robot.fireCooldown>0)return false;
+            const target=this.target(player),from=this.muzzle(robot);
+            if(Math.hypot(robot.x-player.x,robot.z-player.z)>17||this.wallHit(from,target)<1)return false;
+            robot.aim={time:0,target,locked:false};
+            notify("瞄准预警 · 离开红线",1.5);
+        }
+        const aim=robot.aim;
+        aim.time+=dt;
+        robot.moving=false;
+        if(!aim.locked){
+            aim.target=this.target(player);
+            robot.dir=Math.atan2(aim.target[0]-robot.x,aim.target[2]-robot.z);
+            if(aim.time>=.45){aim.locked=true;notify("锁定！迅速横移或寻找掩体",1.1);}
+        }
+        if(aim.time>=1.55){
+            const from=this.muzzle(robot),direction=Math3D.normalize(Math3D.sub(aim.target,from));
+            this.bullets.push({pos:from,prev:from,vel:Math3D.scale(direction,23),life:1.5});
+            this.particles.emit(...from,5);
+            robot.aim=null;robot.fireCooldown=2.3;
+        }
+        return true;
+    }
+    update(dt,player,onHit){
+        const h=1.53-.47*(player.crouchAmount||0),radius=.18;
+        for(const q of this.bullets){
+            const a=q.pos,b=a.map((x,i)=>x+q.vel[i]*dt);
+            q.prev=a;q.pos=b;q.life-=dt;
+            const wall=this.wallHit(a,b);
+            const hit=SecurityFire.hitBox(a,b,[player.x-radius,.05,player.z-radius],
+                [player.x+radius,h,player.z+radius]);
+            if(hit!==Infinity&&hit<wall){q.life=0;onHit();break;}
+            if(wall!==Infinity){
+                const impact=a.map((x,i)=>Math3D.lerp(x,b[i],wall));
+                this.particles.emit(...impact,3);q.life=0;
+            }
+            if(q.pos[1]<0||q.pos[0]<this.world.bounds.left||q.pos[0]>this.world.bounds.right||
+                q.pos[2]<this.world.bounds.far||q.pos[2]>this.world.bounds.near)q.life=0;
+        }
+        this.bullets=this.bullets.filter(q=>q.life>0);
+    }
+}
+class RobotAI {
+    constructor(world,nav,sensor,particles,random,config){
+        Object.assign(this,{world,nav,sensor,particles,random,config});
+    }
+    spawn(config,index){
+        return {
+            x:config.route[0][0],z:config.route[0][1],dir:config.initialYaw,
+            points:config.route,target:1,wait:config.startWait,state:"patrol",
+            detect:0,anim:0,moving:false,goal:null,path:[],replan:0,
+            lastSeen:null,lost:0,scan:0,sparkTime:.2+index*.12,searchBase:0,
+            aim:null,fireCooldown:0,model:new PatrolRobotModel()
+        };
+    }
+    setGoal(robot,x,z,state){
+        robot.state=state;robot.goal=[x,z];
+        robot.path=this.nav.findPath(robot.x,robot.z,x,z);
+        robot.replan=.8;robot.wait=0;robot.scan=0;robot.moving=false;
+    }
+    returnToPatrol(robot){
+        const target=robot.points[robot.target];
+        this.setGoal(robot,target[0],target[1],"return");
+        robot.detect=0;
+    }
+    moveToward(robot,x,z,speed,dt){
+        const dx=x-robot.x,dz=z-robot.z,distance=Math.hypot(dx,dz);
+        if(distance<.11)return true;
+        robot.dir=Math3D.rotateTowards(robot.dir,Math.atan2(dx,dz),dt,1.8);
+        const turn=Math.abs(Math3D.angleDifference(robot.dir,Math.atan2(dx,dz)));
+        if(turn>.65)return false;
+        const pulse=.62+.38*Math.pow(Math.abs(Math.sin(robot.anim)),.65);
+        const a=Math.min(distance,speed*dt*pulse),ox=robot.x,oz=robot.z;
+        this.world.move(robot,dx/distance*a,dz/distance*a,this.config.radius);
+        robot.moving=Math.hypot(robot.x-ox,robot.z-oz)>.002;
+        return Math.hypot(x-robot.x,z-robot.z)<.14;
+    }
+    followPath(robot,dt,speed){
+        if(!robot.goal)return true;
+        robot.replan-=dt;
+        const [x,z]=robot.goal;
+        if(!robot.path.length&&Math.hypot(robot.x-x,robot.z-z)<.5)return true;
+        if(robot.replan<=0){
+            robot.path=this.nav.findPath(robot.x,robot.z,x,z);
+            robot.replan=.8;
+        }
+        if(!robot.path.length)return true;
+        const q=robot.path[0];
+        if(this.moveToward(robot,q[0],q[1],speed,dt))robot.path.shift();
+        return !robot.path.length&&Math.hypot(robot.x-x,robot.z-z)<.55;
+    }
+    update(robot,player,dt,events){
+        const cfg=this.config,{clamp,rotateTowards}=Math3D;
+        robot.moving=false;
+        const sees=this.sensor.canSee(robot,player);
+        const distance=Math.hypot(player.x-robot.x,player.z-robot.z);
+        if(robot.state!=="chase"){
+            if(sees){
+                robot.detect=clamp(robot.detect+dt*(player.run?1.65:1.05),0,1);
+                if(robot.detect>=1){
+                    robot.lastSeen=[player.x,player.z];
+                    this.setGoal(robot,player.x,player.z,"chase");
+                    robot.lost=0;
+                    events.spotted();
+                }
+            }else robot.detect=Math.max(0,robot.detect-dt*.85);
+        }
+        switch(robot.state){
+            case "patrol": {
+                const target=robot.points[robot.target];
+                if(robot.wait>0){
+                    robot.wait-=dt;
+                    robot.dir=rotateTowards(robot.dir,Math.atan2(target[0]-robot.x,target[1]-robot.z),dt,1.65);
+                }else if(this.moveToward(robot,target[0],target[1],cfg.patrolSpeed,dt)){
+                    robot.target=(robot.target+1)%robot.points.length;robot.wait=1.6;
+                }
+                break;
+            }
+            case "investigate":
+                if(this.followPath(robot,dt,cfg.investigateSpeed)){
+                    robot.state="inspect";robot.scan=cfg.investigationSeconds;
+                    robot.searchBase=robot.dir;robot.wait=0;
+                }
+                break;
+            case "inspect":
+                robot.scan-=dt;robot.dir=robot.searchBase+Math.sin(robot.scan*1.4)*1.3;
+                if(robot.scan<=0)this.returnToPatrol(robot);
+                break;
+            case "chase": {
+                if(sees){
+                    robot.lastSeen=[player.x,player.z];robot.lost=0;robot.detect=1;
+                }else robot.lost+=dt;
+                const target=robot.lastSeen||[player.x,player.z];
+                if(!robot.goal||Math.hypot(target[0]-robot.goal[0],target[1]-robot.goal[1])>.45){
+                    robot.goal=target.slice();robot.replan=Math.min(robot.replan,.12);
+                }
+                const arrived=this.followPath(robot,dt,cfg.chaseSpeed);
+                if(!sees&&(robot.lost>3.4||(arrived&&robot.lost>.65))){
+                    robot.state="search";robot.scan=cfg.searchSeconds;
+                    robot.searchBase=robot.dir;robot.detect=.45;
+                }
+                break;
+            }
+            case "search":
+                robot.scan-=dt;robot.dir=robot.searchBase+Math.sin(robot.scan*1.5)*1.8;
+                if(robot.scan<=0)this.returnToPatrol(robot);
+                break;
+            case "return":
+                if(this.followPath(robot,dt,cfg.returnSpeed)){
+                    robot.state="patrol";robot.target=(robot.target+1)%robot.points.length;
+                    robot.wait=.8;robot.path=[];
+                }
+                break;
+        }
+        if(robot.moving){
+            robot.anim+=dt*(robot.state==="chase"?7.5:4.8);
+            robot.sparkTime-=dt;
+            if(robot.sparkTime<=0){
+                const side=Math.sin(robot.anim)>0?.52:-.52;
+                this.particles.emit(robot.x+Math.cos(robot.dir)*side,.06,
+                    robot.z-Math.sin(robot.dir)*side,2);
+                robot.sparkTime=.21+this.random.next()*.27;
+            }
+        }else robot.anim=0;
+    }
+}
+class DistractionSwitch {
+    constructor(data,config,ai,particles,random){
+        Object.assign(this,{data,config,ai,particles,random});
+        this.reset();
+    }
+    reset(){this.cooldown=0;this.active=0;}
+    near(player){
+        return Math.hypot(player.x-this.data.switch[0],player.z-this.data.switch[2])<this.config.useDistance;
+    }
+    activate(player,robots){
+        if(!this.near(player))return null;
+        if(this.cooldown>0)return "设备仍在冷却";
+        this.cooldown=this.config.cooldown;this.active=this.config.deviceSeconds;
+        const [x,,z]=this.data.device;
+        let count=0;
+        for(const robot of robots){
+            if(robot.state==="chase")continue;
+            if(Math.hypot(robot.x-x,robot.z-z)<=this.config.attractionRange){
+                // Heavy units cannot pass the narrow human-only gates.
+                // Investigate the sound from the reachable patrol corridor.
+                const lane=robot.points[0][1];
+                this.ai.setGoal(robot,Math3D.clamp(x,-8.5,8.5),lane,"investigate");
+                robot.detect=0;count++;
+            }
+        }
+        return count?"设备启动 · "+count+" 台机器人前往调查":"设备启动 · 附近暂无可吸引的机器人";
+    }
+    update(dt){
+        this.active=Math.max(0,this.active-dt);
+        this.cooldown=Math.max(0,this.cooldown-dt);
+    }
+    emit(dt){
+        if(this.active>0&&this.random.next()<dt*9)
+            this.particles.emit(this.data.device[0],1.7,this.data.device[2],4);
+    }
+}
+// Close third-person camera: orbit with mouse, collision-aware shoulder offset.
+class ShoulderCamera extends PerspectiveCamera {
+    constructor(world){super();this.world=world;this.yaw=0;this.pitch=-.16;this.distance=1.95;this.height=1.1;}
+    reset(player){this.yaw=0;this.pitch=-.16;this.distance=1.95;this.height=1.05;}
+    look(dx,dy){
+        this.yaw-=dx*.0028;
+        this.pitch=Math3D.clamp(this.pitch-dy*.0028,-.85,.48);
+    }
+    turn(input,dt){
+        if(input.keys.q)this.yaw+=dt*.9;
+        if(input.keys.r)this.yaw-=dt*.9;
+    }
+    safe(from,to){
+        const delta=Math3D.sub(to,from),steps=Math.max(1,Math.ceil(Math.hypot(...delta)/.055));
+        let last=from;
+        for(let i=1;i<=steps;i++){
+            const q=from.map((v,j)=>v+delta[j]*i/steps);
+            if(q[1]<.22||q[0]<this.world.bounds.left+.17||q[0]>this.world.bounds.right-.17||
+                q[2]<this.world.bounds.far+.17||q[2]>this.world.bounds.near-.17||
+                this.world.obstacles.some(o=>q[1]<o.h+.18&&q[0]>o.left-.16&&q[0]<o.right+.16&&q[2]>o.far-.16&&q[2]<o.near+.16))break;
+            last=q;
+        }
+        return last;
+    }
+    follow(player,dt,width,height){
+        const {lerp}=Math3D,near=width/height<.9;
+        this.height=lerp(this.height,1.05-.33*player.crouchAmount,Math.min(1,dt*8));
+        const f=[-Math.sin(this.yaw),0,-Math.cos(this.yaw)],r=[Math.cos(this.yaw),0,-Math.sin(this.yaw)];
+        const shake=(player.fear||0)*.009*Math.sin(player.step*2)+(player.impact||0);
+        const pivot=[player.x,this.height+shake,player.z];
+        const side=near?.27:.48;
+        const offset=this.safe(pivot,pivot.map((v,i)=>v+r[i]*side));
+        const wanted=offset.map((v,i)=>v-f[i]*2.15*Math.cos(this.pitch)+(i===1?-2.15*Math.sin(this.pitch):0));
+        this.position=this.safe(offset,wanted);
+        // Same screen orientation during wall compression; hide the character when camera is inside it.
+        this.target=this.position.map((v,i)=>v+f[i]*Math.cos(this.pitch)+(i===1?Math.sin(this.pitch):0));
+        this.fov=near?1.10:1.02;
+    }
+}
+class InputController {
+    constructor(canvas,camera,actions){
+        this.canvas=canvas;this.camera=camera;this.actions=actions;
+        this.pointer=null;this.drag=null;this.wasLocked=false;
+        this.reset();
+        this.bind();
+    }
+    reset(){
+        this.keys=Object.create(null);this.joy={x:0,z:0};this.sprintHeld=false;
+        $("knob").style.transform="none";
+    }
+    lockPointer(){
+        if(!this.actions.active()||!this.canvas.requestPointerLock||document.pointerLockElement===this.canvas)return;
+        if(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches)return;
+        try {
+            const result=this.canvas.requestPointerLock();
+            if(result&&result.catch)result.catch(()=>{});
+        } catch(error) { /* Drag-to-look remains available if lock is unsupported. */ }
+    }
+    unlockPointer(){
+        if(document.pointerLockElement===this.canvas&&document.exitPointerLock)document.exitPointerLock();
+        this.drag=null;
+    }
+    bind(){
+        document.addEventListener("mousemove",event=>{
+            if(document.pointerLockElement===this.canvas&&this.actions.active())
+                this.camera.look(event.movementX||0,event.movementY||0);
+        });
+        document.addEventListener("pointerlockchange",()=>{
+            const locked=document.pointerLockElement===this.canvas;
+            if(this.wasLocked&&!locked&&this.actions.active()){
+                this.reset();
+                this.actions.pause();
+            }
+            this.wasLocked=locked;
+        });
+        window.addEventListener("keydown",event=>{
+            const key=event.key.toLowerCase();
+            if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(key))event.preventDefault();
+            this.keys[key]=true;
+            if(event.repeat)return;
+            if(key==="e")this.actions.interact();
+            if(key==="escape")this.actions.pause();
+            if(key==="enter")this.actions.start();
+        });
+        window.addEventListener("keyup",event=>this.keys[event.key.toLowerCase()]=false);
+        window.addEventListener("blur",()=>this.reset());
+        const pad=$("pad"),sprint=$("sprint"),c=this.canvas;
+        const padMove=event=>{
+            const bounds=pad.getBoundingClientRect();
+            const x=(event.clientX-bounds.left-bounds.width/2)/45;
+            const z=(event.clientY-bounds.top-bounds.height/2)/45;
+            const L=Math.max(1,Math.hypot(x,z));
+            this.joy={x:x/L,z:z/L};
+            $("knob").style.transform="translate("+this.joy.x*40+"px,"+this.joy.z*40+"px)";
+        };
+        pad.onpointerdown=event=>{
+            this.pointer=event.pointerId;pad.setPointerCapture(this.pointer);padMove(event);
+        };
+        pad.onpointermove=event=>{if(event.pointerId===this.pointer)padMove(event);};
+        pad.onpointerup=pad.onpointercancel=event=>{
+            if(event.pointerId===this.pointer){
+                this.pointer=null;this.joy={x:0,z:0};$("knob").style.transform="none";
+            }
+        };
+        sprint.onpointerdown=event=>{
+            event.preventDefault();sprint.setPointerCapture(event.pointerId);this.sprintHeld=true;
+        };
+        sprint.onpointerup=sprint.onpointercancel=()=>this.sprintHeld=false;
+        $("use").onpointerdown=event=>{event.preventDefault();this.actions.interact();};
+        c.onpointerdown=event=>{
+            if(!this.actions.active()||(event.pointerType==="mouse"&&event.button!==0))return;
+            if(event.pointerType==="mouse"){
+                this.lockPointer();
+                if(document.pointerLockElement===c)return;
+            }
+            // Touch and browsers denying pointer lock use drag-to-look.
+            this.drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+            c.setPointerCapture(event.pointerId);
+        };
+        c.onpointermove=event=>{
+            if(document.pointerLockElement===c||!this.actions.active())return;
+            if(this.drag&&event.pointerId===this.drag.id){
+                const factor=event.pointerType==="touch"?2.2:1.5;
+                this.camera.look((event.clientX-this.drag.x)*factor,(event.clientY-this.drag.y)*factor);
+                this.drag.x=event.clientX;this.drag.y=event.clientY;
+            }
+        };
+        c.onpointerup=c.onpointercancel=event=>{
+            if(this.drag&&event.pointerId===this.drag.id)this.drag=null;
+        };
+    }
+    motion(yaw){
+        const k=this.keys,joy=this.joy;
+        let x=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0)+joy.x;
+        let z=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0)+joy.z;
+        const L=Math.max(1,Math.hypot(x,z));x/=L;z/=L;
+        const co=Math.cos(yaw),si=Math.sin(yaw);
+        return [x*co+z*si,z*co-x*si];
+    }
+}
+class GameHUD {
+    constructor(){
+        this.noticeTime=0;
+        this.labels={};
+        for(const key of ["switch","device","exit"]){
+            const el=document.createElement("div");
+            el.className="label";$("labels").append(el);this.labels[key]=el;
+        }
+    }
+    notice(text,seconds=2.5){
+        $("notice").textContent=text;$("notice").style.opacity=1;this.noticeTime=seconds;
+    }
+    clearNotice(){this.noticeTime=0;$("notice").style.opacity=0;}
+    updateNotice(dt){
+        if(this.noticeTime>0&&(this.noticeTime-=dt)<=0)$("notice").style.opacity=0;
+    }
+    overlay(title,description,button){
+        $("overTitle").textContent=title;$("overText").innerHTML=description;
+        $("start").textContent=button;$("overlay").classList.remove("hidden");
+    }
+    hideOverlay(){$("overlay").classList.add("hidden");}
+    zone(player){
+        const z=-player.z;
+        if(z<11)return "废弃入口";
+        if(z<33)return "运输通道";
+        if(z<55)return "设备机房";
+        if(z<78)return "仓储区域";
+        if(z<99)return "封锁通道";
+        return "最后出口";
+    }
+    update(game){
+        const p=game.player,device=game.distraction,level=game.data;
+        const distance=Math.max(0,Math.round(p.z-level.exit[2]));
+        $("distance").textContent="出口 "+distance+" m";
+        $("zone").textContent=this.zone(p);
+        $("progress").style.width=Math3D.clamp((level.spawn[2]-p.z)/(level.spawn[2]-level.exit[2])*100,0,100)+"%";
+        $("stam").style.width=p.stamina+"%";
+        $("detect").style.width=p.alert*100+"%";
+        const chase=game.robots.some(r=>r.state==="chase");
+        const aim=game.robots.filter(r=>r.aim).sort((a,b)=>b.aim.time-a.aim.time)[0];
+        $("state").textContent=aim?"瞄准 "+Math.max(0,1.55-aim.aim.time).toFixed(1)+" s":chase?"追捕中":p.alert>.05?"警觉上升":"安全";
+        $("state").classList.toggle("danger",chase||p.alert>.05);
+        $("red").style.opacity=chase?.45:Math.min(.24,p.alert*.3);
+        $("interact").style.display=device.near(p)&&game.mode==="play"?"block":"none";
+        $("interact").innerHTML=device.cooldown>0?"设备冷却 <b>"+Math.ceil(device.cooldown)+" 秒</b>":
+            "<b>E / 操作</b>　启动故障设备";
+        $("use").classList.toggle("ready",device.near(p)&&device.cooldown<=0);
+    }
+    placeLabel(key,text,worldPos,player,camera,width,height,maxDistance){
+        const el=this.labels[key];
+        el.textContent=text;
+        const near=Math.hypot(worldPos[0]-player.x,worldPos[2]-player.z)<maxDistance;
+        const [x,y,w]=camera.project(worldPos,width,height);
+        el.style.display=near&&w>0&&x>10&&x<width-10&&y>20&&y<height-20?"block":"none";
+        el.style.left=x+"px";el.style.top=y+"px";
+    }
+}
+/** Dynamic view nodes; simulation state remains independent from rendering. */
+class GameSceneView {
+    constructor(data,level,renderer,camera,sensor,particles){
+        Object.assign(this,{data,level,renderer,camera,sensor,particles});
+        this.scene=new Node3D("GameWorld");
+        this.scene.add(level.batch);
+        this.actors=this.scene.add(new Node3D("Actors"));
+        this.vision=this.scene.add(new Node3D("Vision overlays"));
+        this.effects=this.scene.add(new Node3D("Effects"));
+        this.effects.add(particles.root);
+        this.overlayGeometry=new Geometry("Dynamic vision fan",[],true);
+        this.overlayNode=this.vision.add(new MeshNode("Current vision fan",this.overlayGeometry,Materials.dangerCone));
+        this.beamGeometry=new Geometry("Scanning beam",[],true);
+        this.beamNode=new MeshNode("Red optical scan",this.beamGeometry,
+            Material.fromColor([1,.045,.025],{unlit:true,opacity:.14}));
+        this.aimMat=Material.fromColor([1,.12,.045],{unlit:true});
+        this.trackMat=Material.fromColor([1,.62,.12],{unlit:true});
+        this.bulletMat=Material.fromColor([1,.88,.46],{unlit:true});
+        this.shadowMaterial=Material.fromColor([.025,.031,.033],{unlit:true,opacity:.43});
+        this.switchLamp=this.effects.add(new MeshNode("Switch lamp",SharedGeometry.box,
+            Material.fromColor([.7,.89,.53],{unlit:true}),{
+                position:[data.switch[0],1.37,data.switch[2]+.355],size:[.19,.06,.07]}));
+        this.deviceLamp=this.effects.add(new MeshNode("Device lamp",SharedGeometry.ellipsoid,
+            Material.fromColor([.27,.23,.18]),{
+                position:[data.device[0],1.62,data.device[2]],size:[.30,.25,.30]}));
+        this.effects.add(new MeshNode("Green exit sign",SharedGeometry.box,
+            Material.fromColor([.45,.92,.55],{unlit:true}),{
+                position:[data.exit[0],3.56,data.exit[2]-.84],size:[1.8,.13,.06]}));
+    }
+    reset(robots){
+        for(const node of [...this.actors.children])this.actors.remove(node);
+        this.girl=this.actors.add(new ThirdPersonGirl());
+        for(const robot of robots)this.actors.add(robot.model);
+    }
+    render(game,dt){
+        const renderer=this.renderer,camera=this.camera,p=game.player;
+        renderer.resize();
+        camera.follow(p,dt,renderer.width,renderer.height);
+        renderer.beginFrame(camera,game.robots);
+        renderer.render(this.level.batch);
+        renderer.transparentPass(()=>{
+            renderer.draw(SharedGeometry.disc,Math3D.transformMatrix([p.x,.019,p.z],[.39,1,.48]),this.shadowMaterial);
+            for(const r of game.robots)if(Math.hypot(r.x-p.x,r.z-p.z)<42)
+                renderer.draw(SharedGeometry.disc,Math3D.transformMatrix([r.x,.019,r.z],[1.25,1,.95]),this.shadowMaterial);
+            for(const robot of game.robots){
+                if(Math.hypot(robot.x-p.x,robot.z-p.z)>=42)continue;
+                this.overlayGeometry.update(this.sensor.buildFan(robot,p));
+                this.overlayNode.material=robot.state==="chase"?Materials.chaseCone:Materials.dangerCone;
+                renderer.render(this.overlayNode);
+            }
+        });
+        GirlMotion.update(this.girl,p,game.clock);
+        this.girl.visible=Math.hypot(camera.position[0]-p.x,camera.position[2]-p.z)>.38;
+        for(const robot of game.robots){
+            robot.model.visible=Math.hypot(robot.x-p.x,robot.z-p.z)<46;
+            if(robot.model.visible)RobotAnimation.update(robot.model,robot);
+        }
+        renderer.render(this.actors);
+        for(const robot of game.robots){
+            if(!robot.aim)continue;
+            const from=game.securityFire.muzzle(robot),target=robot.aim.target;
+            const direction=Math3D.normalize(Math3D.sub(target,from));
+            let end=target.map((v,i)=>v+direction[i]*.7);
+            const wall=game.securityFire.wallHit(from,end);
+            if(wall!==Infinity)end=from.map((v,i)=>Math3D.lerp(v,end[i],wall));
+            const mat=robot.aim.locked?this.aimMat:this.trackMat;
+            renderer.draw(SharedGeometry.box,Math3D.segmentMatrix(from,end,.026,.026),mat);
+            const groundA=[from[0],.035,from[2]],groundB=[end[0],.035,end[2]];
+            renderer.draw(SharedGeometry.box,Math3D.segmentMatrix(groundA,groundB,.055,.018,[0,1,0]),mat);
+        }
+        for(const q of game.securityFire.bullets)
+            renderer.draw(SharedGeometry.box,Math3D.segmentMatrix(q.prev,q.pos,.055,.055),this.bulletMat);
+        renderer.transparentPass(()=>{
+            for(const r of game.robots){
+                if(!r.model.visible)continue;
+                const angle=r.dir+Math.sin(game.clock*1.7)*.68;
+                const dx=Math.sin(angle),dz=Math.cos(angle);
+                const d=this.sensor.world.rayDistance(r.x,r.z,dx,dz,CONFIG.robot.visionRange,1.0);
+                const from=[r.x+Math.sin(r.dir)*.72,(2.72-Math.pow(Math.abs(Math.cos(r.anim)),12)*(r.moving?.085:0))*1.15,r.z+Math.cos(r.dir)*.72];
+                const tip=[r.x+dx*d,.055,r.z+dz*d],w=.22+d*.025;
+                const b=new GeometryBuilder();
+                b.triangle(from,[tip[0]+dz*w,tip[1],tip[2]-dx*w],[tip[0]-dz*w,tip[1],tip[2]+dx*w]);
+                b.triangle(from,[tip[0],tip[1]+w,tip[2]],[tip[0],tip[1]-w,tip[2]]);
+                this.beamGeometry.update(b.vertices);
+                renderer.render(this.beamNode);
+            }
+        });
+        const device=game.distraction;
+        this.switchLamp.material.color=device.cooldown>0?[.72,.25,.12]:[.7,.89,.53];
+        this.deviceLamp.material.color=device.active>0&&Math.sin(game.clock*19)>0?[1,.48,.13]:[.27,.23,.18];
+        this.deviceLamp.material.unlit=device.active>0;
+        this.particles.syncNodes();
+        renderer.render(this.effects);
+        const hud=game.hud,data=game.data,w=renderer.width,h=renderer.height;
+        hud.placeLabel("switch",device.cooldown>0?"设备冷却中":"控制箱 · E",
+            [data.switch[0],1.62,data.switch[2]],p,camera,w,h,15);
+        hud.placeLabel("device",device.active>0?"故障诱导中":"故障设备",
+            [data.device[0],1.96,data.device[2]],p,camera,w,h,18);
+        hud.placeLabel("exit","出口",[data.exit[0],4.42,data.exit[2]-1.2],p,camera,w,h,22);
+    }
+}
+class SilentEscapeGame {
+    constructor(canvas,data){
+        this.data=data;this.mode="intro";this.checkpoint=null;this.checkpointBand=0;
+        this.random=new SeededRandom();
+        this.renderer=new WebGLRenderer(canvas);
+        this.level=new LevelLoader(data,this.random).build();
+        this.world=new CollisionWorld(this.level.bounds,this.level.obstacles);
+        this.nav=new NavigationGrid(this.world,.5,CONFIG.robot.radius);
+        this.sensor=new VisionSensor(this.world,CONFIG.robot);
+        this.playerController=new PlayerController(CONFIG.movement,this.world);
+        this.particles=new ParticleSystem(this.random);
+        this.robotAI=new RobotAI(this.world,this.nav,this.sensor,this.particles,this.random,CONFIG.robot);
+        this.distraction=new DistractionSwitch(data,CONFIG.switch,this.robotAI,this.particles,this.random);
+        this.securityFire=new SecurityFire(this.world,this.particles);
+        this.camera=new ShoulderCamera(this.world);
+        this.hud=new GameHUD();
+        this.input=new InputController(canvas,this.camera,{
+            active:()=>this.mode==="play",
+            interact:()=>this.interact(),
+            pause:()=>this.togglePause(),
+            start:()=>{if(this.mode!=="play")this.start();}
+        });
+        this.view=new GameSceneView(data,this.level,this.renderer,this.camera,this.sensor,this.particles);
+        $("start").onclick=()=>this.start();
+        $("pause").onclick=()=>this.togglePause();
+        this.reset(false);
+        this.loop=new GameLoop(dt=>this.update(dt),dt=>this.view.render(this,dt));
+    }
+    reset(useCheckpoint){
+        const cp=useCheckpoint?this.checkpoint:null;
+        if(!cp){this.checkpoint=null;this.checkpointBand=0;}
+        this.player=this.playerController.create(cp?cp.x:this.data.spawn[0],cp?cp.z:this.data.spawn[2]);
+        this.robots=this.data.robots.map((r,i)=>this.robotAI.spawn(r,i));
+        this.particles.reset();this.distraction.reset();this.securityFire.reset();this.camera.reset(this.player);
+        this.input.reset();this.hud.clearNotice();this.clock=0;this.gameTime=0;
+        this.view.reset(this.robots);
+        this.hud.update(this);
+    }
+    start(){
+        if(this.mode==="paused"){
+            this.mode="play";this.hud.hideOverlay();this.input.reset();this.input.lockPointer();return;
+        }
+        if(this.mode==="play")return;
+        const resume=this.mode==="caught";
+        this.reset(resume);this.mode="play";this.hud.hideOverlay();this.input.lockPointer();
+        this.hud.notice(resume&&this.checkpoint?"从检查点继续":"观察巡逻，寻找安全通路");
+    }
+    togglePause(){
+        if(this.mode==="paused"){this.start();return;}
+        if(this.mode!=="play")return;
+        this.mode="paused";this.input.reset();this.input.unlockPointer();
+        this.hud.overlay("暂停","沿着有掩体的两侧路线前进。<br>在控制箱旁按 E 激活故障设备。","继续");
+    }
+    interact(){
+        if(this.mode!=="play")return;
+        const message=this.distraction.activate(this.player,this.robots);
+        if(message){
+            this.player.interaction=1;
+            this.player.dir=Math.atan2(this.data.switch[0]-this.player.x,this.data.switch[2]-this.player.z);
+            this.hud.notice(message,this.distraction.cooldown>0?3:1);
+        }
+    }
+    caught(){
+        this.mode="caught";this.input.unlockPointer();
+        this.hud.overlay("逃生失败","你被执法机器人的子弹击中。<br>瞄准线锁定后立即横移或躲到掩体后面。",
+            this.checkpoint?"从检查点重试":"重新尝试");
+    }
+    checkCheckpointAndExit(){
+        const p=this.player;
+        const band=p.z<-84?3:p.z<-61?2:p.z<-38?1:0;
+        if(band>this.checkpointBand&&p.alert===0&&this.robots.every(r=>Math.hypot(p.x-r.x,p.z-r.z)>5)){
+            this.checkpoint={x:p.x,z:p.z};this.checkpointBand=band;
+            this.hud.notice("检查点已记录",1.8);
+        }
+        if(p.z<this.data.exit[2]+.65&&Math.abs(p.x-this.data.exit[0])<1.75){
+            this.mode="won";this.input.unlockPointer();
+            this.hud.overlay("成功逃离","你穿过了无人看守的出口。<br>用时 "+
+                Math.floor(this.gameTime/60)+" 分 "+Math.floor(this.gameTime%60)+" 秒。","再次挑战");
+        }
+    }
+    update(dt){
+        this.clock+=dt;
+        if(this.mode!=="play")return;
+        this.gameTime+=dt;
+        this.hud.updateNotice(dt);this.distraction.update(dt);this.camera.turn(this.input,dt);
+        this.playerController.update(this.player,this.input,this.camera,this.clock,dt);
+        this.player.alert=0;
+        const events={spotted:()=>this.hud.notice("被发现 · 注意瞄准预警",2),caught:()=>this.caught()};
+        for(const robot of this.robots){
+            if(!this.securityFire.aim(robot,this.player,dt,(msg,time)=>this.hud.notice(msg,time)))
+                this.robotAI.update(robot,this.player,dt,events);
+            this.player.alert=Math.max(this.player.alert,robot.detect,robot.state==="chase"?1:0);
+            if(this.mode!=="play")break;
+        }
+        this.securityFire.update(dt,this.player,()=>this.caught());
+        const proximity=this.robots.reduce((v,r)=>Math.max(v,Math.max(0,1-Math.hypot(r.x-this.player.x,r.z-this.player.z)/10)),0);
+        this.player.impact=this.robots.reduce((v,r)=>Math.max(v,r.moving?
+            Math.pow(Math.abs(Math.cos(r.anim)),18)*Math.max(0,1-Math.hypot(r.x-this.player.x,r.z-this.player.z)/7)*.025:0),0);
+        const fearTarget=Math.max(this.player.alert,proximity*.72);
+        this.player.fear=Math3D.lerp(this.player.fear,fearTarget,Math.min(1,dt*(fearTarget>this.player.fear?3:.60)));
+        this.distraction.emit(dt);this.particles.update(dt);
+        if(this.mode==="play")this.checkCheckpointAndExit();
+        this.hud.update(this);
+    }
+}
+</script>
+
+<!-- 06-main -->
+<script>
+/**
+ * MAIN
+ * Swap LEVEL_01 for another level config to use the same micro-engine.
+ */
+try {
+    const game = new SilentEscapeGame(document.getElementById("canvas"), LEVEL_01);
+    game.loop.start();
+} catch(error) {
+    console.error(error);
+    document.getElementById("overText").textContent="游戏初始化失败：" + error.message;
+    document.getElementById("start").hidden=true;
+}
+</script>
+</body>
+</html>
