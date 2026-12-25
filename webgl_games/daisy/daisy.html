@@ -1,0 +1,177 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>一万朵小白花</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}body{margin:0;overflow:hidden;background:#94cf75;color:#224e40;font: bold 16px system-ui,"Microsoft YaHei",sans-serif}canvas,section{position:fixed;inset:0;width:100%;height:100%}section{pointer-events:none;text-align:center}button,.box{background:#fffbea;color:inherit;font:inherit;border:2px solid #fffef0;border-radius:24px;box-shadow:0 4px #335a4250,0 6px 15px #344b3020;padding:10px 16px}button{pointer-events:auto;cursor:pointer;transition:.15s}button:active{transform:translateY(3px)}button:disabled{cursor:default;color:#788771;background:#e7e9cf}button:not(:disabled):hover{filter:brightness(1.055)}[hidden]{display:none!important}
+.gold{background:#ffda64;border:3px solid #fff8cd;box-shadow:inset 0 -5px #f5b644,0 5px #83592f65;color:#583b23}
+h1{font-size:min(10.9vw,12vh,108px);letter-spacing:.02em;line-height:1.3;margin:0;color:#24573f;paint-order:stroke fill;-webkit-text-stroke:.115em #fffdef;text-shadow:0 .09em #fffdef,0 .14em #386f5040;font-weight:1000}
+#brand{position:absolute;width:100%;top:13%}#brand div{letter-spacing:.33em;font: bold clamp(11px,2vw,18px) Georgia;letter-spacing:.3em;margin-bottom:1.4vh}
+#begin{position:absolute;bottom:10%;width:100%}#start{font-size:clamp(19px,3vh,26px);padding:13px 52px 16px;border-radius:50px}small{font-size:13px;display:block;margin-top:6px}#begin small,#hint,#toast{color:white;text-shadow:0 1px 4px #204824;background:#254f3bb8;border-radius:30px;padding:7px 15px;width:fit-content;margin:17px auto 0}
+#top,#bottom{position:absolute;left:4%;right:4%;display:flex;align-items:center;gap:9px;justify-content:space-between}#top{top:max(16px,env(safe-area-inset-top))}#bottom{bottom:max(22px,env(safe-area-inset-bottom));justify-content:flex-end}#goal{flex:1;max-width:320px;font-size:14px;padding:7px 14px}#track{height:7px;border-radius:10px;background:#dddcc2;margin-top:5px;overflow:hidden}#fill{background:#edac33;height:100%}#bag{display:flex;align-items:center;gap:7px}#bag img{width:26px}#top button{width:44px;height:44px;padding:0;font-size:20px}#upgrade{min-width:155px}#hint,#toast{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;top:72%}#toast{top:16%}
+#veil{background:#20453666;display:flex;align-items:center;justify-content:center;pointer-events:auto}article{width:min(92%,385px);max-height:94dvh;overflow:auto;padding:22px!important;line-height:1.65}article,article *{touch-action:pan-y}article button{width:100%;margin-top:9px}h2{margin:0 0 7px}p{font-size:14px}article .row{display:flex;justify-content:space-between;font-size:14px;border:1px solid #d7dcbf}#end{display:flex;justify-content:center;align-items:flex-end;padding-bottom:5vh}#end article{background:#fff8e7ee}#end p{margin:6px}
+@media(max-width:540px){#top{gap:5px;left:2%;right:2%}#bag,#goal{padding:8px;font-size:12px}#top button{width:37px;height:37px}#bottom{font-size:14px;gap:6px}#bottom button{padding:10px}#upgrade{min-width:126px}#brand{top:18%}}
+@media(max-height:480px){#begin{bottom:3%}#begin small{display:none}#start{font-size:17px;padding:8px 36px 11px}#brand{top:7%}#end article{font-size:12px;padding:9px!important}#end p{font-size:12px}#end h2{font-size:17px}#end{padding-bottom:2vh}}
+</style>
+<canvas id="field"></canvas>
+<section id="home"><div id="brand"><div>✦　DAISY MEADOW　✦</div><h1>一万朵小白花</h1></div><div id="begin"><button id="start" class="gold">开始采花　▶</button><small>拖动或用方向键移动 · 靠近花朵自动采集</small></div></section>
+<section id="hud" hidden><div id="top"><div class="box" id="bag"><img id="icon"><span id="cash"></span></div><div class="box" id="goal"><span id="score"></span><div id="track"><div id="fill"></div></div></div><button id="sound" aria-label="音效">♫</button><button id="pause" aria-label="暂停">Ⅱ</button></div><div id="toast" hidden></div><div id="hint">拖动花田或按 WASD 移动</div><div id="bottom"><button id="shop">强化</button><button id="upgrade"></button></div></section>
+<section id="veil" hidden><article class="box" id="panel"></article></section>
+<section id="end" hidden><article class="box"><h2>你收集了一万朵春天</h2><p id="stats"></p><button class="gold" id="again">再去花田</button></article></section>
+<script>
+const $=id=>document.getElementById(id),c=$('field'),g=c.getContext('2d'),{sin,cos,PI,hypot,floor,min,max,abs}=Math,T=2*PI;
+function svg(body,w=120,h=150){let i=new Image;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w*3+'" height="'+h*3+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>');return i}
+function bloom(x,y,r,color='white'){return '<g transform="translate('+x+' '+y+') scale('+r/10+')">'+Array.from({length:6},(_,i)=>'<ellipse cy="-5.1" rx="3.55" ry="4.9" fill="'+color+'" transform="rotate('+60*i+')"/>').join('')+'<circle r="4" fill="#ed9c26"/><circle cy="-.8" r="3.25" fill="#ffcf3b"/></g>'}
+const flowers=['#fffef7','#ff95bd','#ffda45','#86dfff'].map(col=>svg(bloom(11,11,10,col),22,22));$('icon').src=flowers[0].src;
+const hat=`<g stroke="#985031" stroke-width="2"><ellipse cx="59" cy="47" rx="57" ry="20" fill="#edab43"/><path d="M20 45Q20 3 59 4Q98 3 99 45Q62 63 20 45" fill="#ffda78"/><path d="M22 31Q60 47 97 31L99 44Q60 61 20 44Z" fill="#df5738"/><path d="M28 22Q55 -5 88 21M9 42Q53 74 110 43" fill="none" stroke="#fff0a2" stroke-width="4"/></g>`+bloom(91,39,10)+bloom(103,43,6)
+const girl=[0,1].map(bare=>svg(`<g stroke="#663e32" stroke-width="2.4" stroke-linejoin="round">
+<path fill="#713f2c" d="M22 67Q15 15 60 19T98 74Q115 87 97 96Q105 116 82 108L60 89L37 110Q14 114 23 96Q5 86 22 67"/>
+<rect x="15" y="93" width="45" height="39" rx="9" fill="#d98b42"/><path stroke="#ffcc79" d="M17 103H47M17 112H47M17 121H47M26 96V130M35 96V130"/>
+<path fill="#ffe6b1" d="M39 93Q25 100 33 120H88Q94 95 78 93Z"/>
+<path fill="#458298" d="M44 92H52V106H68V92H76L85 133Q60 140 35 133Z"/>
+<path fill="#619dad" d="M52 114H68V123Q60 131 52 123Z"/>
+<circle fill="#ffd496" cx="34" cy="119" r="7"/><circle fill="#ffd496" cx="86" cy="119" r="7"/>
+<ellipse cx="60" cy="68" rx="37" ry="30" fill="#ffdab0"/>
+<path fill="#80442f" d="M23 76Q9 24 60 24Q106 23 97 76Q82 68 80 50Q69 67 52 64L58 53Q45 67 32 65Z"/>
+</g><g fill="#402f28"><ellipse cx="46" cy="74" rx="3.3" ry="5"/><ellipse cx="75" cy="74" rx="3.3" ry="5"/></g><path d="M55 82Q60 88 66 82" fill="none" stroke="#874538" stroke-width="2.3" stroke-linecap="round"/><g fill="#f5977e"><ellipse cx="36" cy="81" rx="6" ry="3"/><ellipse cx="84" cy="81" rx="6" ry="3"/></g>`+(bare?'':hat)))
+const straw=svg(hat,120,70)
+function oval(x,y,a,b,col,r=0){g.beginPath();g.ellipse(x,y,a,b,r,0,T);g.fillStyle=col;g.fill()}
+function rect(x,y,w,h,col,r=0){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function line(x,y,X,Y,w,col){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
+function pic(i,x,y,w,h=w){if(i.naturalWidth)g.drawImage(i,x-w/2,y-h/2,w,h)}
+function rnd(n){return ()=>{n=Math.imul(1664525,n)+1013904223|0;return (n>>>0)/4294967296}}
+let W,H,dpr,zoom,mode='home',t=0,time=0,x=0,y=0,dx=1,dy=0,walk=0,move=0,total=0,money=0,level=0,rare=0,boost=0,cool=0,hit=0,finish=0,notice=0,joy,keys={},particles=[],attrs=[0,0,0,0,0],audio,mute=false
+function resize(){W=innerWidth;H=innerHeight;dpr=min(2,devicePixelRatio);c.width=W*dpr;c.height=H*dpr;zoom=min(1.5,max(.7,min(W,H)/510))}
+onresize=resize;resize()
+function person(X,Y,s,bare=false){g.save();g.translate(X,Y);g.scale(s,s);oval(0,0,49,10,'#20543150');if(dx<0&&!bare)g.scale(-1,1)
+for(let a of [-1,1]){if(bare){oval(a*16,0,13,10,"#613629");continue}let k=bare?0:move*sin(walk/6)*a*6;rect(a*15-9,-21+k,19,22,'#643726',7);rect(a*15-7,-16+k,15,9,'#ac5937',5)}
+g.translate(0,(bare?9:0)+3*sin(t*3)+move*abs(sin(walk/6))*4+(level===0?hit*10:0));g.rotate(.025*sin(t*2)+.045*move*sin(walk/6));pic(girl[+bare],0,-69,120,150);g.restore()}
+function plant(X,Y,r,i,wind){let a=X+wind*r*.48;line(X,Y,a,Y-1.65*r,r*.17,'#468445');oval(X-r*.41,Y-r*.5,r*.62,r*.23,'#519744',.56);oval(X+r*.39,Y-r*.76,r*.58,r*.22,'#367d48',-.61);pic(flowers[i],a,Y-1.7*r,r*2.2)}
+function butterfly(X,Y,s){g.save();g.translate(X,Y);g.rotate(.6*sin(t*3));for(let a of [-1,1]){let q=s*(.55+.4*sin(t*16));oval(a*q*.65,0,q*.78,s,'#dc6a31',a*.35);oval(a*q*.65,-2,q*.6,s*.74,'#ffcc4e',a*.35)}line(0,-s*.45,0,s*.6,2,'#69412c');g.restore()}
+function landscape(done){
+let R=rnd(517),s=min(H/700,W/460),sky=g.createLinearGradient(0,0,0,H*.48);sky.addColorStop(0,done?'#ed9685':'#85d8ee');sky.addColorStop(1,done?'#ffe392':'#fffed6');rect(0,0,W,H,sky)
+oval(.77*W,.32*H,56*s,56*s,'#fffad1')
+for(let i=0;i<8;i++){let X=(R()*(W+320)+t*6)%(W+320)-160,Y=H*(.03+R()*.32);for(let j=-2;j<3;j++)oval(X+j*32*s,Y-12*s*(2-abs(j)),43*s,(20+R()*15)*s,'#fffef0aa')}
+for(let j=0;j<3;j++){let f=a=>H*(.38+j*.044+.045*sin(a/W*6+2*j)+.012*sin(a/W*15+j));g.fillStyle=['#91cbb0','#88c578','#afda63'][j];g.beginPath();g.moveTo(0,H);for(let i=0;i<=W+5;i+=5)g.lineTo(i,f(i));g.lineTo(W,H);g.fill()
+if(j==1)for(let i=0;i<28;i++){let X=R()*W,Y=f(X)+H*.037,b=(9+R()*25)*s;line(X,Y,X,Y-b,b*.28,'#7a8050');oval(X,Y-b*1.5,b*.85,b*1.2,'#519865');oval(X-b*.21,Y-b*1.8,b*.64,b*.86,'#77b75b')}}
+let grass=g.createLinearGradient(0,H*.51,0,H);grass.addColorStop(0,'#afda63');grass.addColorStop(1,'#41965d');rect(0,H*.53,W,H*.47,grass)
+let b=done?min(1,finish/3):0,Y=H*(.669-.11*b),u=s*(1.33-.4*b)
+for(let row=0;row<51;row++){let z=row/50,A=H*(.49+.68*z*z);if(row&&A>=Y&&H*(.49+.68*((row-1)/50)**2)<Y){person(W/2,Y,u,done);if(done){let R=rnd(88);pic(straw,W/2+78*u,Y-8*u,93*u,54*u);for(let k=0;k<110;k++)pic(flowers[0],W/2-(60+R()*95)*u,Y-40*R()*u,22*u)}}
+for(let j=0;j<W/(5+z*29)/s;j++){let X=R()*W,r=(1+z*z*32)*s*(.55+R()*.85),B=A+R()*r
+let shade=R(),angle=R(),show=R();if(abs(X-W/2)<(done?153:58)*u&&B>Y-128*u&&B<Y+2*r+8*u)continue
+oval(X,B,r*.8,r*.19,shade<.5?'#dbed7277':'#287d4555',angle*2-1)
+if(show<.47)plant(X,B,r,0,sin(t*1.7+X*.009+z*5))
+}}
+for(let j=0;j<4;j++)butterfly(W*(.5+(j%2?1:-1)*(.21+j*.046))+24*cos(t+j*5),H*(.39+.053*j)+18*sin(t*1.6+j*4),12*s)
+if(done)for(let j=0;j<100;j++)oval((j*51+finish*87)%W,(j*167+finish*52)%H,6*s,3*s,'#fffbe5dc',t*2+j)
+}
+const names=['徒手','小剪刀','小镰刀','大镰刀','双持镰刀','旋转割草机','手推收割机','大型收割机'],price=[10,40,120,300,700,1500,3000,Infinity],base=[45,55,78,99,117,125,142,181],delay=[.68,.53,.48,.41,.35,.21,.15,.12],cap=[1,3,8,20,40,80,150,320],labels=['移动速度 +15%','采集速度 +20%','采集范围 +15%','吸附距离 +8','双倍概率 +5%'],cost=[25,75,180,360,650]
+function radius(){return base[level]*(1+.15*attrs[2])}
+function tone(f,len=.1,v=.026,type='sine',offset=0){if(!audio||mute)return;let o=audio.createOscillator(),a=audio.createGain(),n=audio.currentTime+offset;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*1.32,n+len);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+len);o.connect(a);a.connect(audio.destination);o.start(n);o.stop(n+len)}
+function chime(){[523,659,784,1047].forEach((f,i)=>tone(f,.35,.035,'sine',i*.095))}
+function say(msg){$('toast').textContent=msg;$('toast').hidden=false;notice=time+2}
+function ui(){
+$('cash').textContent=money;$('score').textContent=total.toLocaleString('en-US')+' / 10,000';$('fill').style.width=total/100+'%';let a=$('upgrade');a.disabled=money<price[level];a.className=a.disabled?'':'gold';a.innerHTML=level==7?'大型收割机 · 满级':names[level]+' → '+names[level+1]+'<small>升级　✿ '+price[level]+'</small>'
+}
+$('upgrade').onclick=()=>{if(mode!='game'||money<price[level])return;money-=price[level++];chime();say('已装备 · '+names[level]);cool=0;ui()}
+function stop(){joy=null;keys={};move=0}
+function menu(kind){mode=kind;stop();$('veil').hidden=false;let p=$('panel');p.innerHTML=kind=='shop'?'<h2>采花强化　✿ '+money+'</h2>升级只消耗背包里的花'+labels.map((l,i)=>'<button class="row" '+(money>=cost[attrs[i]]?'':'disabled')+'><span>'+l+'　'+attrs[i]+'/5</span><b>'+(attrs[i]==5?'已满级':'✿ '+cost[attrs[i]])+'</b></button>').join(''):'<h2>休息一下</h2><p>'+clock()+'　·　'+names[level]+'　·　'+total+' 朵</p><p>拖动屏幕、方向键或 WASD 移动<br>空格升级工具，Esc 暂停或继续<br>粉花计 5 朵，金花计 20 朵，蓝花加速 5 秒<br>花田每隔 30 秒重新开花</p>'
+p.querySelectorAll('.row').forEach((a,i)=>a.onclick=()=>{money-=cost[attrs[i]++];tone(680);ui();menu('shop')})
+let a=document.createElement('button');a.className='gold';a.textContent='继续采花';a.onclick=resume;p.append(a)}
+function resume(){$('veil').hidden=true;mode='game'}
+$('pause').onclick=()=>menu('pause');$('shop').onclick=()=>menu('shop');$('sound').onclick=()=>{$('sound').textContent=(mute=!mute)?'×':'♫';tone(550)}
+$('start').onclick=()=>{try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}chime();$('home').hidden=true;$('hud').hidden=false;mode='game';ui()}
+$('again').onclick=()=>location.reload()
+onblur=()=>{if(mode=='game')menu('pause')}
+onkeydown=e=>{if(e.code=='Escape'&&!e.repeat){if(mode=='game')menu('pause');else if(! $('veil').hidden)resume()}if(mode!='game')return;keys[e.code]=1;if(e.code=='Space'){e.preventDefault();if(!e.repeat)$('upgrade').click()}}
+onkeyup=e=>keys[e.code]=0
+c.onpointerdown=e=>{if(mode=='game'&&!joy){c.setPointerCapture(e.pointerId);joy={id:e.pointerId,x:e.clientX,y:e.clientY,a:0,b:0}}}
+c.onpointermove=e=>{if(joy?.id===e.pointerId){joy.a=e.clientX-joy.x;joy.b=e.clientY-joy.y}}
+c.onlostpointercapture=c.onpointerup=c.onpointercancel=e=>{if(e.pointerId===joy?.id)joy=null}
+const tiles=new Map(),size=392
+function tile(i,j){let key=i+','+j;if(tiles.has(key))return tiles.get(key)
+let R=rnd(Math.imul(i,73428767)^Math.imul(j,912931)^4260),flowers=[],tufts=[]
+for(let a=0;a<100;a++){let X=i*size+a%10*39.2+R()*33,Y=j*size+floor(a/10)*39.2+R()*33,q=R();flowers.push({x:X,y:Y,r:6+R()*5,i:q<.002?3:q<.01?2:q<.03?1:0,cut:-50});tufts.push([X+R()*20,Y-18,R()])}
+let o={flowers,tufts,last:time};tiles.set(key,o);return o}
+function nearby(w,h,fn){for(let i=floor((x-w)/size);i<=floor((x+w)/size);i++)for(let j=floor((y-h)/size);j<=floor((y+h)/size);j++)fn(tile(i,j))}
+function clock(){return floor(time/60)+':'+String(floor(time%60)).padStart(2,'0')}
+function update(dt){
+time+=dt;cool-=dt;hit=max(0,hit-dt*3);$('hint').hidden=walk>60||time>6;if(time>notice)$('toast').hidden=true
+let A=(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0),B=(keys.KeyS||keys.ArrowDown||0)-(keys.KeyW||keys.ArrowUp||0)
+if(joy){A=joy.a/38;B=joy.b/38}let m=hypot(A,B);move=m>.1?min(1,m):0
+if(move){dx=A/m;dy=B/m;let d=move*dt*(65+level*2)*(1+attrs[0]*.15)*(boost>time?1.65:1);x+=dx*d;y+=dy*d;walk+=d}
+particles=particles.filter(p=>(p.age+=dt)<p.life)
+if(cool>0)return
+let r=radius()+attrs[3]*8,list=[]
+nearby(r+60,r+60,o=>{for(let f of o.flowers){if(time-f.cut<30)continue
+let a=f.x-x,b=f.y-y,D=hypot(a,b),u=a*dx+b*dy,v=abs(a*dy-b*dx)
+if(level>=6?u>=-12&&u<=78+attrs[3]*8&&v<=r:D<=r&&(D<29||level==0||level>=4||u>=D*[0,.35,.1,0][level]))list.push([D,f,o])}})
+if(!list.length){cool=.045;return}
+cool=delay[level]/(1+.2*attrs[1]);hit=1
+let gain=0;list.sort((a,b)=>a[0]-b[0]);let stride=max(1,Math.ceil(list.length/18))
+for(let j=0;j<min(cap[level],list.length);j++){let [,f,o]=list[j];o.last=f.cut=time;if(f.i)rare++;if(f.i==3){boost=time+5;say('蓝花 · 加速 5 秒')}gain+=[1,5,20,1][f.i]*(Math.random()<.05*attrs[4]?2:1)
+if(j%stride==0&&particles.length<85)particles.push({x:f.x,y:f.y-13,i:f.i,age:0,life:.38+Math.random()*.2})}
+gain=min(gain,10000-total);total+=gain;money+=gain;ui()
+if(money>=price[level]&&money-gain<price[level])say('可以升级到'+names[level+1]+'了')
+particles.push({gain,age:0,life:.57,x:x+26,y:y-50})
+tone(level>=5?95:level>=2?320:650+total%4*55,.13,.019,level?'triangle':'sine')
+if(total===10000){mode='done';stop();hit=0;chime();$('hud').hidden=true;$('stats').innerHTML=clock()+'　·　'+floor(walk/32)+' 米　·　'+names[level]+'<br>累计 10,000 朵　·　特殊花 '+rare+' 株'}}
+function tool(){
+let r=radius(),a=Math.atan2(dy,dx)
+g.save();g.rotate(a)
+if(level==6){
+for(let k of [-1,1]){line(0,k*12,54,k*35,6,"#535c51");rect(35,k*(r-14)-8,30,16,"#3b413b",6)}
+rect(46,-r,20,r*2,"#ab4625",6);rect(48,-r,10,r*2,"#ff9f35",4)
+for(let j=-r+6;j<r;j+=10)line(62,j,74+4*cos(walk/3+j),j,7,"#fff4bc")
+rect(31,-26,33,52,"#e46131",6);oval(47,0,12,12,"#623d26")
+}else if(level==7){
+for(let k of [-1,1]){rect(-41,k*32-10,70,20,'#343e39',6);for(let j=0;j<7;j++)rect(-39+j*9+walk%9,k*32-9,4,18,'#56615b')}
+rect(-50,-33,91,66,'#913d2a',12);rect(-47,-31,85,60,'#ed6340',12);rect(-41,-24,19,46,'#693a29',6)
+for(let j=-18;j<23;j+=7)line(-37,j,-27,j,3,'#eaa548')
+for(let k of [-1,1]){line(7,0,52,k*r*.78,7,'#354d43');rect(34,k*r-6,52,12,'#dc5032',4)}
+rect(41,-r,29,r*2,'#763c26',4)
+for(let j=-r+4;j<r;j+=10){line(63,j,80,j,5,'#ffe49b');line(51,j,60,j,5,'#b4844c')}
+for(let i=0;i<4;i++){let h=55+13*sin(walk/9+i*PI/2);line(h,-r,h,r,4,i%2?'#f09730':'#ffda5b')}
+rect(32,-r,9,2*r,'#dc4e32',3)
+}else if(level==5){oval(0,0,r,r,'#c0e3cc45');g.rotate(t*7);for(let j=0;j<8;j++){g.rotate(PI/4);line(0,0,r-7,0,8,'#55716a');line(r-9,-18,r-9,19,12,'#f9f6d9');oval(r-9,0,5,5,'#f57e38')}}
+else if(level==1){g.translate(23,0);for(let j of [-1,1]){g.save();g.rotate(j*(.15+.36*hit));line(0,0,35,0,6,'#556469');line(1,0,34,0,4,'#fffbea');oval(-3,0,8,6,'#cc533a');oval(-3,0,4,3,'#ffd796');g.restore()}}
+else if(level>=2){for(let j=0;j<(level==4?2:1);j++){g.save();g.rotate((hit-.5)*2.5+j*PI);line(6,0,r-8,0,7,'#79502e');line(6,-1,r-9,-1,3,'#f5ae4c');g.fillStyle='#fffef2';g.strokeStyle='#52615b';g.lineWidth=2;g.beginPath();g.moveTo(r-18,6);g.quadraticCurveTo(r+7,-26,r*.51,-r*.62);g.quadraticCurveTo(r,-41,r-4,6);g.closePath();g.fill();g.stroke();g.restore()}}
+g.restore();person(0,level==7?13:17,level==7?.4:.54)
+}
+let sprites=[]
+function spr(i,j){
+let id=i*10+j
+if(!sprites[id]){
+let b=document.createElement('canvas');b.width=b.height=80
+let ctx=b.getContext('2d');ctx.translate(40,40);ctx.scale(2,2)
+for(let k of [-1,1]){
+ctx.fillStyle=k<0?'#519744':'#367d48';ctx.beginPath();ctx.ellipse(k*4,10-k*2,6,2.4,-k*.56,0,T);ctx.fill()}
+ctx.strokeStyle='#468445';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,17);ctx.lineTo(j-4,0);ctx.stroke()
+ctx.drawImage(flowers[i],j-15,-11,22,22);sprites[id]=b}
+return sprites[id]}
+function play(){
+let z=min(zoom,min(W,H)/((radius()+8*attrs[3])*2.45)),w=W/z/2,h=H/z/2
+g.save();g.translate(W/2,H/2);g.scale(z,z);g.translate(-x,-y)
+rect(x-w,y-h,2*w,2*h,'#91ca69')
+nearby(w+38,h+38,o=>{for(let [X,Y,q] of o.tufts){if(abs(X-x)>w+25||abs(Y-y)>h+25)continue;oval(X,Y,9+q*16,5+q*6,q>.5?'#b6db674f':'#62b26548');line(X,Y,X-3,Y-5,2,'#69aa52');line(X,Y,X+4,Y-7,2,'#c8e780')}})
+g.translate(x,y);let r=radius()+attrs[3]*8
+g.save();g.rotate(Math.atan2(dy,dx));g.fillStyle='#fffad522';g.strokeStyle='#fffad59e';g.lineWidth=1.6;g.beginPath()
+if(level>=6)g.rect(-12,-r,90+attrs[3]*8,r*2)
+else if(level&&level<4){g.moveTo(0,0);let a=Math.acos([0,.35,.1,0][level]);g.arc(0,0,r,-a,a);g.closePath()}else g.arc(0,0,r,0,T)
+g.fill();g.stroke();g.restore();g.translate(-x,-y)
+nearby(w+32,h+32,o=>{for(let f of o.flowers){let X=f.x,Y=f.y;if(abs(X-x)>w+15||abs(Y-y)>h+32)continue;let k=time-f.cut;if(k<28)continue
+let b=f.r*min(1,(k-28)/2);g.drawImage(spr(f.i,Math.round(4+4*sin(X*.013+t*2+Y*.005))),X-2*b,Y-3.7*b,b*4,b*4);if(f.i){let q=3+sin(t*5+Y)*2;line(X+6-q,Y-24,X+6+q,Y-24,2,'white');line(X+6,Y-24-q,X+6,Y-24+q,2,'white')}}})
+g.translate(x,y);tool()
+for(let p of particles){let u=p.age/p.life;g.save();if(p.gain){g.globalAlpha=1-u*u;g.font='bold 19px system-ui';g.fillStyle='#fffbd7';g.lineWidth=4;g.strokeStyle='#346038';let X=p.x-x,Y=p.y-y-u*42;g.strokeText('+'+p.gain,X,Y);g.fillText('+'+p.gain,X,Y)}
+else{g.translate((p.x-x)*(1-u)-u*16,(p.y-y)*(1-u)-u*14-42*sin(u*PI));g.rotate(u*6);pic(flowers[p.i],0,0,20-14*u)}g.restore()}
+g.restore()
+for(let i=0;i<3;i++)butterfly(W*(.5+.42*sin(i*4+t*.32))-x*.02%100,H*(.5+.39*cos(i*2+t*.47)),8)
+if(joy){let d=max(1,hypot(joy.a,joy.b)/39);oval(joy.x,joy.y,49,49,'#21453555');oval(joy.x+joy.a/d,joy.y+joy.b/d,21,21,'#fffdebee')}
+for(let [k,o] of tiles)if(time-o.last>31&&abs(o.flowers[0].x-x)+abs(o.flowers[0].y-y)>w+h+1000)tiles.delete(k)
+}
+let prev=performance.now()
+function frame(n){let dt=min(.08,(n-prev)/1000);prev=n;g.setTransform(dpr,0,0,dpr,0,0)
+if(mode=='game'||mode=='home'||mode=='done')t+=dt
+if(mode=='game')update(dt)
+if(mode=='done'){finish+=dt;if(finish>2.5)$('end').hidden=false;landscape(true)}
+else if(mode=='home')landscape(false);else play()
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
